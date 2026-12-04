@@ -164,17 +164,19 @@
       if (dist < uRadius) {
         float f = 1.0 - dist / uRadius;
         vec2 dir = dist > 0.001 ? d / dist : vec2(r.x - 0.5, r.y - 0.5);
-        vel += dir * f * f * 7.0 * uHZ;
-        vel += vec2(-dir.y, dir.x) * f * 1.5 * uHZ * (r.w - 0.5);
-        vel += uMouseVel * f * 0.25;
+        vel += dir * f * f * 1.5 * uHZ;
+        vel += vec2(-dir.y, dir.x) * f * 0.35 * uHZ * (r.w - 0.5);
+        vel += clamp(uMouseVel, vec2(-40.0), vec2(40.0)) * f * 0.06;
       }
-      vel *= pow(0.92, uHZ);
+      vel *= pow(0.9, uHZ);
+      float sp = length(vel);
+      if (sp > 6.0) vel *= 6.0 / sp;
       pos += vel * uHZ;
       gl_FragColor = vec4(pos, vel);
     }`, {
     uState: { value: null }, uTarget: { value: targetTex }, uRand: { value: randTex },
     uMouse: { value: new THREE.Vector2(-9999, -9999) }, uMouseVel: { value: new THREE.Vector2() },
-    uRadius: { value: mobile ? 80 : 120 }, uHZ: { value: 1 }, uTime: { value: 0 },
+    uRadius: { value: mobile ? 55 : 75 }, uHZ: { value: 1 }, uTime: { value: 0 },
   });
 
   // ---------- rendering ----------
@@ -215,13 +217,13 @@
         vec3 hot = vec3(1.0, 0.23, 0.83);
         vec3 col = mix(cyan, hot, step(0.965, r.x));
         col = mix(col, hot, inBand * uGlitch.x * 0.8);
-        float glow = clamp(speed / 6.0, 0.0, 1.0);
-        col = mix(col, vec3(1.0), glow * 0.7);
+        float glow = clamp(speed / 10.0, 0.0, 1.0);
+        col = mix(col, vec3(1.0), glow * 0.5);
         float flicker = 0.75 + 0.25 * sin(uTime * (3.0 + r.y * 6.0) + r.w * 30.0);
-        float bright = mix(0.42, 0.75, r.z) * flicker + glow * 0.6;
+        float bright = mix(0.42, 0.75, r.z) * flicker + glow * 0.35;
         vColor = col * bright * mix(1.0, 0.35, dust);
 
-        gl_PointSize = (mix(1.4, 2.4, r.y) + glow * 1.5) * uDPR;
+        gl_PointSize = (mix(1.4, 2.4, r.y) + glow * 0.6) * uDPR;
         gl_Position = vec4(pos.x / uView.x * 2.0 - 1.0, 1.0 - pos.y / uView.y * 2.0, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
