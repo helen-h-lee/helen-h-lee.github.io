@@ -61,8 +61,7 @@ const ui = {
   ko: {
     kicker: ['', 'SYS // 01 — ACTIVITIES', 'SYS // 02 — CREDENTIALS', 'SYS // 03 — PROFILE'],
     period: '기간', role: '역할', detail: '[상세]', index: '[목록]',
-    mediaSlot: '사진 · 포스터 자리', linkSlot: '관련 자료 링크 자리', tagSlot: '태그 자리',
-    valid: '유효', expired: '만료', validThrough: '유효기간', noExpiry: '유효기간 없음',
+    valid: '유효', completed: '이수', expired: '만료', validThrough: '유효기간', noExpiry: '유효기간 없음',
     groups: { certs: '자격증', awards: '수상', languages: '어학', education: '교육 이수', past: '지난 자격' },
     eduSlot: '교육 이수 내역 추가 예정',
     photoSlot: '사진 자리',
@@ -72,8 +71,7 @@ const ui = {
   en: {
     kicker: ['', 'SYS // 01 — ACTIVITIES', 'SYS // 02 — CREDENTIALS', 'SYS // 03 — PROFILE'],
     period: 'Period', role: 'Role', detail: '[detail]', index: '[index]',
-    mediaSlot: 'Photo / poster slot', linkSlot: 'Related link slot', tagSlot: 'Tag slot',
-    valid: 'Valid', expired: 'Expired', validThrough: 'Valid through', noExpiry: 'No expiration date',
+    valid: 'Valid', completed: 'Completed', expired: 'Expired', validThrough: 'Valid through', noExpiry: 'No expiration date',
     groups: { certs: 'Certifications', awards: 'Awards', languages: 'Languages', education: 'Education', past: 'Past qualifications' },
     eduSlot: 'Courses to be added',
     photoSlot: 'Photo slot',
@@ -97,8 +95,27 @@ function activityDetail(content, index) {
       <div><dt>${t.role}</dt><dd>${escapeText(item.role)}</dd></div>
     </dl>
     <p class="act-desc">${escapeText(item.description)}</p>
-    ${slot(t.mediaSlot, 'wf-slot--media')}
-    <div class="wf-slot-row">${slot(t.linkSlot)}${slot(t.tagSlot)}</div>`;
+    ${activityExtras(item)}`;
+}
+// data/activities.json 활동 항목에 images · links · tags를 넣었을 때만 표시합니다. 없으면 아무 칸도 만들지 않습니다.
+const safeUrl = (value) => /^(https?:\/\/|\/?assets\/)/i.test(String(value || '')) ? String(value) : '';
+function activityExtras(item) {
+  const images = (Array.isArray(item.images) ? item.images : []).filter((image) => safeUrl(image?.src));
+  const links = (Array.isArray(item.links) ? item.links : []).filter((link) => safeUrl(link?.url));
+  const tags = (Array.isArray(item.tags) ? item.tags : []).filter(Boolean);
+  const parts = [];
+  if (images.length) {
+    parts.push(`<div class="act-media">${images.map((image) => `<figure>
+      <img src="${escapeText(encodeURI(safeUrl(image.src)))}" alt="${escapeText(image.alt || '')}" loading="lazy">
+      ${image.caption ? `<figcaption>${escapeText(image.caption)}</figcaption>` : ''}
+    </figure>`).join('')}</div>`);
+  }
+  if (links.length) {
+    parts.push(`<div class="act-links">${links.map((link) =>
+      `<a class="link" href="${escapeText(encodeURI(safeUrl(link.url)))}" target="_blank" rel="noopener noreferrer">${escapeText(link.label || link.url)} ↗</a>`).join('')}</div>`);
+  }
+  if (tags.length) parts.push(`<p class="act-tags">${tags.map((tag) => `<span>#${escapeText(tag)}</span>`).join('')}</p>`);
+  return parts.join('');
 }
 function activities(content) {
   const t = ui[lang];
@@ -120,8 +137,7 @@ function activities(content) {
 function certCard(entry, today) {
   const t = ui[lang];
   const expired = entry.expires && entry.expires < today;
-  const docs = entry.documents.map((d) =>
-    `<a class="link" href="${escapeText(encodeURI(d.path))}" target="_blank" rel="noopener noreferrer">${escapeText(d.label[lang])} · PDF</a>`).join('');
+  const docs = docLinks(entry.documents);
   return `<article class="cred-card${expired ? ' is-expired' : ''}">
     <header><span class="cred-status">${expired ? t.expired : t.valid}</span><time datetime="${escapeText(entry.acquired)}">${escapeText(entry.acquired)}</time></header>
     <h3>${escapeText(entry.name[lang])}</h3>
@@ -129,6 +145,18 @@ function certCard(entry, today) {
     <p class="cred-issuer">${escapeText(entry.issuer[lang])}</p>
     <p class="cred-valid">${entry.expires ? `${t.validThrough} · ${escapeText(entry.expires)}` : t.noExpiry}</p>
     <div class="cred-docs">${docs}</div>
+  </article>`;
+}
+function docLinks(documents) {
+  return documents.map((d) =>
+    `<a class="link" href="${escapeText(encodeURI(d.path))}" target="_blank" rel="noopener noreferrer">${escapeText(d.label[lang])} · PDF</a>`).join('');
+}
+function educationCard(entry) {
+  return `<article class="cred-card">
+    <header><span class="cred-status">${escapeText(ui[lang].completed)}</span>${entry.completed ? `<time datetime="${escapeText(entry.completed)}">${escapeText(entry.completed)}</time>` : ''}</header>
+    <h3>${escapeText(entry.name[lang])}</h3>
+    <p class="cred-issuer">${escapeText(entry.issuer[lang])}</p>
+    ${entry.documents.length ? `<div class="cred-docs">${docLinks(entry.documents)}</div>` : ''}
   </article>`;
 }
 function credGroup(id, title, cards) {
@@ -150,14 +178,16 @@ function credentials() {
     ['certs', t.groups.certs, active.length],
     ['awards', t.groups.awards, portfolioAwards.length],
     ['languages', t.groups.languages, portfolioLanguages.length],
-    ['education', t.groups.education, 0],
+    ['education', t.groups.education, portfolioEducation.length],
   ];
   return `<div class="cred-summary">${stats.map(([id, label, n]) =>
-      `<a class="cred-stat" href="#cred-${id}"><span class="cred-stat__n">${pad2(n)}</span><span>${escapeText(label)}</span></a>`).join('')}</div>
+      `<button type="button" class="cred-stat" data-jump="cred-${id}"><span class="cred-stat__n">${pad2(n)}</span><span>${escapeText(label)}</span></button>`).join('')}</div>
     ${credGroup('certs', t.groups.certs, { count: active.length, html: active.map((c) => certCard(c, today)).join('') })}
     ${credGroup('awards', t.groups.awards, { count: portfolioAwards.length, html: awardCards })}
     ${credGroup('languages', t.groups.languages, { count: portfolioLanguages.length, html: portfolioLanguages.map((c) => certCard(c, today)).join('') })}
-    ${credGroup('education', t.groups.education, { count: 0, html: slot(t.eduSlot, 'wf-slot--card') })}
+    ${credGroup('education', t.groups.education, portfolioEducation.length
+      ? { count: portfolioEducation.length, html: portfolioEducation.map(educationCard).join('') }
+      : { count: 0, html: slot(t.eduSlot, 'wf-slot--card') })}
     ${past.length ? credGroup('past', t.groups.past, { count: past.length, html: past.map((c) => certCard(c, today)).join('') }) : ''}`;
 }
 
@@ -197,7 +227,9 @@ function translate(labels) {
   });
   nav.setAttribute('aria-label', labels.navLabel);
   hero.querySelector('.contact-links').setAttribute('aria-label', labels.contact);
-  hero.querySelector('a[href^="mailto:"]').href = `mailto:${portfolioContent[lang].email}`;
+  const mail = hero.querySelector('a[href^="mailto:"]');
+  mail.href = `mailto:${portfolioContent[lang].email}`;
+  mail.textContent = `Mail -> ${portfolioContent[lang].email}`;
   languageButtons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
   });
@@ -207,7 +239,9 @@ function translate(labels) {
 function currentRoute() {
   const hash = location.hash.slice(1);
   const view = new URLSearchParams(location.search).get('view');
-  return (hash === 'main' ? '' : hash) || view || 'home';
+  // 페이지 안 이동용 #앵커(#cred-certs 등)는 화면 이름으로 보지 않습니다.
+  const hashRoute = routes.includes(hash) ? hash : '';
+  return hashRoute || view || 'home';
 }
 
 let activeRoute = 'home';
@@ -299,6 +333,16 @@ document.addEventListener('click', (event) => {
   navigate();
 });
 routeContent.addEventListener('click', (event) => {
+  const jump = event.target.closest('[data-jump]');
+  if (jump) {
+    const target = routeContent.querySelector(`#${CSS.escape(jump.dataset.jump)}`);
+    if (target) {
+      target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      const heading = target.querySelector('h2');
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    }
+    return;
+  }
   const row = event.target.closest('[data-activity]');
   if (!row) return;
   selectedActivity = Number(row.dataset.activity);
@@ -319,7 +363,7 @@ function refreshDate() {
   if (activeRoute === 'credentials') render();
 }
 
-if (lang !== 'ko') translate(pageCopy[lang]);
+translate(pageCopy[lang]);
 render();
 setInterval(refreshDate, 60000);
 document.addEventListener('visibilitychange', () => {

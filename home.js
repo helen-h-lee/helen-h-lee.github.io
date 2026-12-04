@@ -1,11 +1,9 @@
-// 첫 화면(홈)의 소개 칼럼과 기록 수를 content.js 내용으로 채웁니다.
+// 첫 화면(홈)의 소개 칼럼과 기록 수를 data/profile.json · credentials.json · activities.json 내용으로 채웁니다.
 (() => {
   const copy = {
     ko: {
       info: '[소개]',
-      infoText: '청주대학교 디지털 보안학과에 재학 중인 이하람입니다.',
       focus: '[활동 분야]',
-      focusItems: ['정보보호 학술 연구 · K-PQC', '해킹 캠프 운영 지원', '사이버 보안 · 회복력 국제 교육'],
       certs: '[자격·어학]',
       contact: '[연락]',
       lab: 'LAB -> 라이트업 · 공부 노트',
@@ -13,9 +11,7 @@
     },
     en: {
       info: '[info]',
-      infoText: 'Haram Lee, an undergraduate in Digital Security at Cheongju University.',
       focus: '[areas]',
-      focusItems: ['Security research · K-PQC', 'Hacking camp staff', 'Cyber security & resilience, abroad'],
       certs: '[credentials]',
       contact: '[connect]',
       lab: 'LAB -> write-ups · study notes',
@@ -33,10 +29,10 @@
   function renderAbout(lang) {
     const c = copy[lang];
     $('#about-info-h').textContent = c.info;
-    $('#about-info').textContent = c.infoText;
+    $('#about-info').textContent = portfolioHome[lang].about;
     $('#about-intro').textContent = portfolioContent[lang].intro;
     $('#about-focus-h').textContent = c.focus;
-    $('#about-focus').innerHTML = c.focusItems.map((text) => `<li>${esc(text)}</li>`).join('');
+    $('#about-focus').innerHTML = portfolioHome[lang].focus.map((text) => `<li>${esc(text)}</li>`).join('');
     $('#about-certs-h').textContent = c.certs;
     $('#about-certs').innerHTML = [...portfolioCertificates, ...portfolioLanguages]
       .map((cert) => `<li>${esc(cert.name[lang])} · ${esc(cert.grade[lang])}</li>`).join('');
@@ -44,7 +40,7 @@
     $('#about-lab').textContent = c.lab;
 
     const total = portfolioContent[lang].items.length + portfolioAwards.length +
-      portfolioCertificates.length + portfolioLanguages.length;
+      portfolioCertificates.length + portfolioLanguages.length + portfolioEducation.length;
     const counter = $('#record-count');
     counter.textContent = String(total).padStart(2, '0');
     counter.setAttribute('aria-label', c.count(total));

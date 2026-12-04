@@ -1,0 +1,65 @@
+{
+  "name": {
+    "ko": "이하람",
+    "en": "Haram Lee · Helen Lee"
+  },
+  "school": {
+    "ko": "청주대학교 재학 · 디지털 보안학과",
+    "en": "Cheongju University · Digital Security"
+  },
+  "about": {
+    "ko": "청주대학교 디지털 보안학과에 재학 중인 이하람입니다.",
+    "en": "Haram Lee, an undergraduate in Digital Security at Cheongju University."
+  },
+  "intro": {
+    "ko": "활동과 학습, 자격을 정리한 개인 포트폴리오입니다.",
+    "en": "A personal portfolio of activities, learning, and qualifications."
+  },
+  "email": "haramlee.helen@gmail.com",
+  "focus": [
+    {
+      "ko": "정보보호 학술 연구 · K-PQC",
+      "en": "Security research · K-PQC"
+    },
+    {
+      "ko": "해킹 캠프 운영 지원",
+      "en": "Hacking camp staff"
+    },
+    {
+      "ko": "사이버 보안 · 회복력 국제 교육",
+      "en": "Cyber security & resilience, abroad"
+    }
+  ],
+  "facts": [
+    {
+      "label": {
+        "ko": "학력",
+        "en": "Education"
+      },
+      "value": {
+        "ko": "대학생 · 청주대학교 재학",
+        "en": "Undergraduate · Currently enrolled at Cheongju University"
+      }
+    },
+    {
+      "label": {
+        "ko": "학부·학과",
+        "en": "Department"
+      },
+      "value": {
+        "ko": "디지털 보안학과",
+        "en": "Department of Digital Security"
+      }
+    },
+    {
+      "label": {
+        "ko": "이메일",
+        "en": "Email"
+      },
+      "value": {
+        "ko": "haramlee.helen@gmail.com",
+        "en": "haramlee.helen@gmail.com"
+      }
+    }
+  ]
+}

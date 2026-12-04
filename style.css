@@ -357,3 +357,26 @@ body:not([data-view="home"]) #bg { opacity: .28; transition: opacity .4s; }
 @media (max-height: 640px) and (max-width: 760px) {
   #about-certs, #about-certs-h { display: none; }
 }
+
+/* 활동 상세: 첨부 자료가 있을 때만 표시 */
+.act-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 18px; }
+.act-media figure { margin: 0; border: 1px solid var(--line); background: #050505; }
+.act-media img { display: block; width: 100%; height: auto; }
+.act-media figcaption { padding: 8px 10px; color: var(--muted); font-size: 11px; text-transform: none; }
+.act-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; }
+.act-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.act-tags span { padding: 2px 7px; background: var(--chip); color: #cfcfcf; font-size: 11px; }
+button.cred-stat { color: inherit; text-align: left; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.cred-group > h2:focus { outline: none; }
+
+/* data/*.json을 읽지 못했을 때 보이는 안내 */
+.data-error {
+  position: relative;
+  z-index: 5;
+  margin: 1rem auto;
+  max-width: 40rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #ff6b6b;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.8);
+}

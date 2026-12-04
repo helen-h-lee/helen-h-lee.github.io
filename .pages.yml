@@ -1,0 +1,198 @@
+# Pages CMS 설정 (https://app.pagescms.org)
+# 저장소가 공개입니다. 여기서 편집하는 모든 내용과 파일은 누구나 볼 수 있으니
+# 전화번호·주소 같은 개인정보는 넣지 마세요.
+
+media:
+  - name: certificates
+    label: 증빙 PDF
+    input: assets/certificates
+    output: /assets/certificates
+    extensions: [pdf]
+    rename: safe
+  - name: images
+    label: 사진
+    input: assets/images
+    output: /assets/images
+    categories: [image]
+    rename: safe
+
+components:
+  koen:
+    type: object
+    fields:
+      - { name: ko, label: 한국어, type: string }
+      - { name: en, label: English (비우면 한국어 표시), type: string }
+  koen-text:
+    type: object
+    fields:
+      - { name: ko, label: 한국어, type: text }
+      - { name: en, label: English (비우면 한국어 표시), type: text }
+  document:
+    type: object
+    fields:
+      - { name: label, label: 링크 이름, component: koen }
+      - name: path
+        label: PDF 파일
+        type: file
+        required: true
+        options: { media: certificates, extensions: [pdf] }
+
+  credential:
+    type: object
+    fields:
+      - { name: name, label: 자격명, component: koen }
+      - { name: grade, label: 등급, component: koen }
+      - { name: issuer, label: 발급 기관, component: koen }
+      - { name: acquired, label: 취득일, type: date, options: { format: yyyy-MM-dd } }
+      - name: expires
+        label: 만료일 (없으면 비워 두기)
+        type: date
+        default: ''
+        options: { format: yyyy-MM-dd }
+      - { name: documents, label: 증빙 PDF, component: document, list: true }
+
+content:
+  - name: profile
+    label: 프로필
+    icon: UserCircle
+    type: file
+    path: data/profile.json
+    operations: { delete: false }
+    fields:
+      - { name: name, label: 이름, component: koen }
+      - { name: school, label: 학교 · 학과 (프로필 카드), component: koen }
+      - { name: about, label: '홈 [소개] 첫 문장', component: koen-text }
+      - { name: intro, label: 한 줄 소개 (홈 · 프로필), component: koen-text }
+      - name: email
+        label: 공개 이메일
+        type: string
+        pattern: { regex: '^[^@\s]+@[^@\s]+$', message: 이메일 형식으로 입력하세요 }
+      - name: focus
+        label: '홈 [활동 분야]'
+        component: koen
+        list: { collapsible: { collapsed: true, summary: '{fields.ko}' } }
+      - name: facts
+        label: '프로필 [기본 정보]'
+        type: object
+        list: { collapsible: { collapsed: true, summary: '{fields.label.ko}' } }
+        fields:
+          - { name: label, label: 항목 이름, component: koen }
+          - { name: value, label: 내용, component: koen }
+
+  - name: activities
+    label: 활동
+    icon: Calendar03
+    type: file
+    path: data/activities.json
+    list: true
+    operations: { delete: false }
+    fields:
+      - name: date
+        label: 기간 (예 2026.09.05 – 09.06)
+        type: string
+        required: true
+      - { name: title, label: 활동명, component: koen }
+      - { name: role, label: 역할, component: koen }
+      - { name: description, label: 설명, component: koen-text }
+      - { name: tags, label: 태그 (선택), type: string, list: true }
+      - name: links
+        label: 링크 (선택)
+        type: object
+        list: { collapsible: { collapsed: true, summary: '{fields.label.ko}' } }
+        fields:
+          - { name: label, label: 링크 이름, component: koen }
+          - name: url
+            label: 주소
+            type: string
+            pattern: { regex: '^https?://.+$', message: http:// 또는 https://로 시작해야 합니다 }
+      - name: images
+        label: 사진 (선택)
+        type: object
+        list: true
+        fields:
+          - name: src
+            label: 사진
+            type: image
+            options: { media: images }
+          - { name: caption, label: 사진 설명, component: koen }
+
+  - name: credentials
+    label: 자격 · 수상 · 어학 · 교육
+    icon: Award01
+    type: file
+    path: data/credentials.json
+    operations: { delete: false }
+    fields:
+      - name: certificates
+        label: 자격증
+        component: credential
+        list: { collapsible: { collapsed: true, summary: '{fields.name.ko}' } }
+      - name: awards
+        label: 수상
+        type: object
+        list: { collapsible: { collapsed: true, summary: '{fields.title.ko}' } }
+        fields:
+          - name: category
+            label: 구분
+            type: select
+            options:
+              values:
+                - { value: internal, label: 교내 }
+                - { value: external, label: 교외 }
+          - { name: period, label: 시기 (예 2026-1학기), component: koen }
+          - { name: title, label: 대회 · 상 이름, component: koen }
+          - { name: prize, label: 수상 내용, component: koen }
+      - name: languages
+        label: 어학
+        component: credential
+        list: { collapsible: { collapsed: true, summary: '{fields.name.ko}' } }
+      - name: education
+        label: 교육 이수
+        type: object
+        list: { collapsible: { collapsed: true, summary: '{fields.name.ko}' } }
+        fields:
+          - { name: name, label: 과정명, component: koen }
+          - { name: issuer, label: 교육 기관, component: koen }
+          - { name: completed, label: 이수일, type: date, options: { format: yyyy-MM-dd } }
+          - { name: documents, label: 증빙 PDF (선택), component: document, list: true }
+
+  - name: lab
+    label: LAB 글
+    icon: Notebook
+    type: file
+    path: data/lab-posts.json
+    list: true
+    operations: { delete: false }
+    fields:
+      - { name: id, type: uuid, hidden: true }
+      - name: draft
+        label: 비공개(초안) — 체크하면 사이트에 안 보임. GitHub 저장소에서는 보임
+        type: boolean
+        default: false
+      - name: kind
+        label: 종류
+        type: select
+        required: true
+        default: writeup
+        options:
+          values:
+            - { value: writeup, label: 라이트업 }
+            - { value: note, label: 공부 노트 }
+      - { name: title, label: 제목, type: string, required: true }
+      - { name: platform, label: 플랫폼 · 출처 (라이트업은 필수), type: string }
+      - name: link
+        label: 문제 링크 (선택)
+        type: string
+        pattern: { regex: '^(https?://.+)?$', message: http:// 또는 https://로 시작해야 합니다 }
+      - name: category
+        label: 분야
+        type: select
+        default: Web
+        options: { values: [Web, Pwn, Reversing, Crypto, Forensics, Network, System, Misc] }
+      - { name: tags, label: 태그 (쉼표로 구분), type: string }
+      - name: body
+        label: 본문 (Markdown)
+        type: code
+        required: true
+        options: { format: markdown }
+      - { name: updated, label: 수정일, type: date, options: { format: yyyy-MM-dd } }
