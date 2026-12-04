@@ -1,0 +1,481 @@
+const portfolioLab = (() => {
+  const key = 'haram-lab-writeups-v1';
+  // The static site has no authentication service. The file copy is the local editor.
+  const canWrite = location.protocol === 'file:';
+  const categories = ['Web', 'Pwn', 'Reversing', 'Crypto', 'Forensics', 'Network', 'System', 'Misc'];
+  const kinds = ['writeup', 'note'];
+  const phrases = {
+    ko: {
+      heading: '라이트업 · 공부 노트', kind: '종류', kinds: '모든 글', writeup: '라이트업', note: '공부 노트', intro: '워게임 풀이 과정을 기록하고, 플랫폼과 분야별로 다시 찾아보세요.',
+      create: '새 글 쓰기', import: '파일 가져오기', storage: '기록은 이 브라우저에 저장됩니다. Markdown으로 내려받아 보관할 수 있습니다.',
+      search: '검색', all: '모든 분야', platforms: '모든 플랫폼', empty: '저장된 글이 없습니다.',
+      noMatches: '검색 조건에 맞는 글이 없습니다.', title: '제목', platform: '플랫폼·출처', category: '분야',
+      tags: '태그', tagsHint: '쉼표로 구분', link: '문제 링크', linkHint: 'https://', linkOpen: '문제 바로가기', linkInvalid: '문제 링크는 http:// 또는 https://로 시작해야 합니다.',
+      draftSave: '임시저장', draftSaved: '임시저장됨', draftRestored: '임시저장본을 불러왔습니다', draftDiscard: '임시저장 버리기', draftResume: '임시저장 이어쓰기', draftBadge: '임시저장', draftFail: '임시저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.', body: '본문 (Markdown)', save: '저장', cancel: '닫기', edit: '수정',
+      export: 'Markdown 내려받기', created: '글을 저장했습니다.', fail: '기록을 저장할 수 없습니다. 브라우저 저장 공간을 확인하거나 파일로 내려받으세요.',
+      loadFail: '저장된 기록을 읽을 수 없습니다. 기존 데이터 보호를 위해 저장을 중지했습니다.',
+      importFail: 'Markdown 또는 텍스트 파일(최대 1 MB)을 선택해 주세요.',
+      discard: '작성 중인 변경 내용을 닫을까요?', newTitle: '새 글', editTitle: '글 수정',
+      required: '제목과 본문을 입력해 주세요. 라이트업은 플랫폼도 필요합니다.', recent: '최근 수정순', alphabetical: '제목순', sort: '정렬', count: '개 기록',
+    },
+    en: {
+      heading: 'Write-ups · Study notes', kind: 'Type', kinds: 'All posts', writeup: 'Write-up', note: 'Study note', intro: 'Document your wargame solutions and find them by platform or category.',
+      create: 'New post', import: 'Import a file', storage: 'Records are saved in this browser. Download Markdown to keep a copy.',
+      search: 'Search', all: 'All categories', platforms: 'All platforms', empty: 'No saved posts yet.',
+      noMatches: 'No posts match these filters.', title: 'Title', platform: 'Platform / source', category: 'Category',
+      tags: 'Tags', tagsHint: 'Comma-separated', link: 'Challenge link', linkHint: 'https://', linkOpen: 'Open challenge', linkInvalid: 'The challenge link must start with http:// or https://.',
+      draftSave: 'Save draft', draftSaved: 'Draft saved', draftRestored: 'Restored your saved draft', draftDiscard: 'Discard draft', draftResume: 'Resume draft', draftBadge: 'Draft', draftFail: 'Could not save the draft. Check browser storage.', body: 'Body (Markdown)', save: 'Save', cancel: 'Close', edit: 'Edit',
+      export: 'Download Markdown', created: 'Post saved.', fail: 'Could not save the record. Check browser storage or download a copy.',
+      loadFail: 'Saved records could not be read. Saving is disabled to protect the existing data.',
+      importFail: 'Choose a Markdown or text file up to 1 MB.',
+      discard: 'Close without saving your changes?', newTitle: 'New post', editTitle: 'Edit post',
+      required: 'Enter a title and body. Write-ups also need a platform.', recent: 'Latest edits', alphabetical: 'Title', sort: 'Sort', count: 'records',
+    },
+  };
+
+  const state = { query: '', kind: '', category: '', platform: '', order: 'recent', selected: '', draft: null, dirty: false };
+  const blank = { kind: 'writeup', title: '', platform: '', link: '', category: 'Web', tags: '', body: '' };
+  const fieldNames = Object.keys(blank);
+  const draftKey = 'haram-lab-drafts-v1';
+  const isLink = (value) => /^https?:\/\/\S+$/i.test(value);
+
+  // 임시저장: 글마다(새 글은 'new') 마지막 작성 내용을 브라우저에 따로 보관합니다.
+  function readDrafts() {
+    try {
+      const drafts = JSON.parse(localStorage.getItem(draftKey) ?? '{}');
+      return drafts && typeof drafts === 'object' && !Array.isArray(drafts) ? drafts : {};
+    } catch {
+      return {};
+    }
+  }
+  function storedDraft(slot) {
+    const entry = readDrafts()[slot];
+    if (!entry || typeof entry !== 'object' || !entry.draft || !Number.isFinite(Date.parse(entry.savedAt))) return null;
+    const draft = {};
+    for (const field of fieldNames) {
+      draft[field] = typeof entry.draft[field] === 'string' ? entry.draft[field] : blank[field];
+    }
+    if (!kinds.includes(draft.kind)) draft.kind = blank.kind;
+    if (!categories.includes(draft.category)) draft.category = blank.category;
+    return { draft, savedAt: entry.savedAt };
+  }
+  function writeDraft(slot, draft) {
+    const drafts = readDrafts();
+    const copy = {};
+    for (const field of fieldNames) copy[field] = draft[field] ?? '';
+    drafts[slot] = { draft: copy, savedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(drafts));
+      return drafts[slot].savedAt;
+    } catch {
+      return '';
+    }
+  }
+  function clearDraft(slot) {
+    const drafts = readDrafts();
+    if (!(slot in drafts)) return;
+    delete drafts[slot];
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(drafts));
+    } catch {
+      // The draft stays; it is harmless.
+    }
+  }
+
+  // Records saved before study notes existed have no kind: they are write-ups.
+  function normalize(records) {
+    return records.map((record) => ({
+      ...record,
+      kind: kinds.includes(record.kind) ? record.kind : 'writeup',
+      link: typeof record.link === 'string' && isLink(record.link) ? record.link : '',
+    }));
+  }
+
+  function read() {
+    try {
+      const records = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const fields = ['id', 'title', 'platform', 'category', 'tags', 'body', 'updated'];
+      if (!Array.isArray(records) || !records.every((record) =>
+        record && fields.every((field) => typeof record[field] === 'string') &&
+        Number.isFinite(Date.parse(record.updated))
+      )) throw new Error('Invalid write-up data');
+      return normalize(records);
+    } catch {
+      return null;
+    }
+  }
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, callback, primary = false) {
+    const control = element('button', label, `btn btn--${primary ? 'primary' : 'secondary'}`);
+    control.type = 'button';
+    control.addEventListener('click', callback);
+    return control;
+  }
+
+  function solutionNotes(markdown) {
+    const notes = element('div', '', 'lab-body');
+    let code = null;
+    let paragraph = [];
+    const flush = () => {
+      if (paragraph.length) notes.append(element('p', paragraph.join('\n')));
+      paragraph = [];
+    };
+    for (const line of markdown.split(/\r?\n/)) {
+      if (/^\s*```/.test(line)) {
+        flush();
+        if (code) {
+          code = null;
+        } else {
+          const block = element('pre');
+          code = element('code');
+          block.append(code);
+          notes.append(block);
+        }
+      } else if (code) {
+        code.append(line + '\n');
+      } else if (/^#{1,6}\s/.test(line)) {
+        flush();
+        notes.append(element('h3', line.replace(/^#{1,6}\s+/, '')));
+      } else if (!line.trim()) {
+        flush();
+      } else {
+        paragraph.push(line);
+      }
+    }
+    flush();
+    return notes;
+  }
+
+  function download(record) {
+    const metadata = JSON.stringify({
+      kind: record.kind, title: record.title, platform: record.platform, link: record.link || '', category: record.category, tags: record.tags,
+    }).replace(/--/g, '\\u002d\\u002d');
+    const blob = new Blob([`<!-- portfolio-lab ${metadata} -->\n`, record.body], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${record.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 90) || record.kind}.md`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function importDraft(file) {
+    if (!/\.(md|markdown|txt)$/i.test(file.name) || file.size > 1024 * 1024) throw new Error('Unsupported file');
+    let body = (await file.text()).replace(/^\uFEFF/, '');
+    const metadata = body.match(/^<!-- portfolio-lab (.+) -->\r?\n/);
+    const draft = { ...blank, title: body.match(/^#\s+(.+)$/m)?.[1] || file.name.replace(/\.[^.]+$/, '') };
+    if (metadata) {
+      try {
+        const parsed = JSON.parse(metadata[1]);
+        for (const field of ['title', 'platform', 'tags']) {
+          if (typeof parsed[field] === 'string') draft[field] = parsed[field];
+        }
+        if (typeof parsed.link === 'string' && isLink(parsed.link)) draft.link = parsed.link;
+        if (categories.includes(parsed.category)) draft.category = parsed.category;
+        if (kinds.includes(parsed.kind)) draft.kind = parsed.kind;
+        body = body.slice(metadata[0].length);
+      } catch {
+        // Keep the full document when its metadata cannot be read.
+      }
+    }
+    return { ...draft, body };
+  }
+
+  function render(host, language) {
+    const t = phrases[language];
+    const records = canWrite ? read() : normalize(publishedPosts);
+    const lab = element('div', '', 'route-page wrap lab');
+    const heading = element('header', '', 'lab-heading');
+    const intro = element('div');
+    intro.append(element('h1', 'LAB'), element('p', t.heading, 'lab-intro'));
+    const label = (record) => [t[record.kind], record.platform, record.category].filter(Boolean).join(' / ');
+    const status = element('p', records ? '' : t.loadFail, 'lab-status');
+    status.setAttribute('role', 'status');
+
+    const dialog = element('dialog', '', 'lab-dialog');
+    dialog.setAttribute('aria-labelledby', 'lab-editor-title');
+    const fileInput = element('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.md,.markdown,.txt';
+    fileInput.hidden = true;
+    const actions = element('div', '', 'lab-actions');
+    const create = button(t.create, () => openEditor(blank), true);
+    actions.append(create, button(t.import, () => fileInput.click()), fileInput);
+    const drafts = canWrite ? readDrafts() : {};
+    const latestSlot = Object.keys(drafts)
+      .filter((slot) => storedDraft(slot))
+      .sort((a, b) => drafts[b].savedAt.localeCompare(drafts[a].savedAt))[0];
+    if (latestSlot) {
+      const draftCount = Object.keys(drafts).filter((slot) => storedDraft(slot)).length;
+      actions.append(button(`${t.draftResume} (${draftCount})`, () => {
+        const original = latestSlot === 'new' ? null : (records ?? []).find((record) => record.id === latestSlot);
+        openEditor(original ?? { ...blank, id: latestSlot === 'new' ? undefined : latestSlot });
+      }));
+    }
+    heading.append(intro);
+    if (canWrite) heading.append(actions);
+    fileInput.addEventListener('change', async () => {
+      const [file] = fileInput.files;
+      fileInput.value = '';
+      if (!file) return;
+      try {
+        const draft = await importDraft(file);
+        if (lab.isConnected && !dialog.open) openEditor(draft, true);
+      } catch {
+        status.textContent = t.importFail;
+      }
+    });
+
+    function select(label, options, value) {
+      const control = element('select');
+      control.setAttribute('aria-label', label);
+      for (const [id, name] of options) control.add(new Option(name, id));
+      control.value = value;
+      return control;
+    }
+
+    const tools = element('div', '', 'lab-tools');
+    const search = element('input');
+    search.type = 'search';
+    search.placeholder = t.search;
+    search.setAttribute('aria-label', t.search);
+    search.value = state.query;
+    const kind = select(t.kind, [['', t.kinds], ...kinds.map((item) => [item, t[item]])], state.kind);
+    const category = select(t.category, [['', t.all], ...categories.map((item) => [item, item])], state.category);
+    const platforms = [...new Set((records ?? []).map((record) => record.platform))].sort();
+    if (!platforms.includes(state.platform)) state.platform = '';
+    const platform = select(t.platform, [['', t.platforms], ...platforms.map((item) => [item, item])], state.platform);
+    const order = select(t.sort, [['recent', t.recent], ['title', t.alphabetical]], state.order);
+    tools.append(search, kind, platform, category);
+    if (records?.length) tools.append(order);
+
+    const count = element('p', '', 'lab-count');
+    count.setAttribute('role', 'status');
+    const layout = element('div', '', 'lab-layout');
+    const list = element('div', '', 'lab-library');
+    const reader = element('article', '', 'lab-reader');
+    layout.append(list, reader);
+
+    function showRecord(record, moveFocus = false) {
+      state.selected = record.id;
+      list.querySelectorAll('button').forEach((row) => {
+        if (row.dataset.record === record.id) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+      });
+      const title = element('h2', record.title);
+      title.tabIndex = -1;
+      const meta = element('p', label(record), 'lab-label');
+      const tags = element('p', record.tags, 'lab-tags');
+      const extras = [];
+      if (record.link && isLink(record.link)) {
+        const link = element('a', `${t.linkOpen} ↗`, 'lab-link');
+        link.href = record.link;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        let host = '';
+        try { host = new URL(record.link).host; } catch { host = ''; }
+        if (host) link.append(element('span', host, 'lab-link__host'));
+        extras.push(link);
+      }
+      const controls = element('div', '', 'lab-actions');
+      if (canWrite) controls.append(button(t.edit, () => openEditor(record), true), button(t.export, () => download(record)));
+      const body = solutionNotes(record.body);
+      reader.replaceChildren(meta, title, tags, ...extras, controls, body);
+      reader.hidden = false;
+      if (moveFocus) title.focus();
+    }
+
+    function updateLibrary() {
+      const query = state.query.trim().toLocaleLowerCase();
+      const filtered = (records ?? []).filter((record) =>
+        (!state.kind || record.kind === state.kind) &&
+        (!state.platform || record.platform === state.platform) &&
+        (!state.category || record.category === state.category) &&
+        [record.title, record.platform, record.category, record.tags, record.body].join(' ').toLocaleLowerCase().includes(query)
+      ).sort((a, b) => state.order === 'title'
+        ? a.title.localeCompare(b.title, language)
+        : b.updated.localeCompare(a.updated));
+      count.textContent = language === 'en' && filtered.length === 1
+        ? '1 record'
+        : `${filtered.length}${language === 'ko' ? '' : ' '}${t.count}`;
+      list.replaceChildren();
+      reader.hidden = true;
+      if (!filtered.length) {
+        const empty = canWrite ? t.empty : language === 'ko' ? '아직 공개된 글이 없습니다.' : 'No published posts yet.';
+        list.append(element('p', records?.length ? t.noMatches : empty, 'lab-empty'));
+        return;
+      }
+      for (const record of filtered) {
+        const row = element('button', '', 'lab-row');
+        row.type = 'button';
+        row.dataset.record = record.id;
+        const rowLabel = element('span', label(record), 'lab-label');
+        if (canWrite && storedDraft(record.id)) rowLabel.append(element('span', t.draftBadge, 'lab-draft-badge'));
+        row.append(rowLabel, element('strong', record.title),
+          element('time', new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(record.updated))));
+        row.addEventListener('click', () => showRecord(record, true));
+        list.append(row);
+      }
+      showRecord(filtered.find((record) => record.id === state.selected) ?? filtered[0]);
+    }
+
+    for (const [control, field] of [[search, 'query'], [kind, 'kind'], [category, 'category'], [platform, 'platform'], [order, 'order']]) {
+      control.addEventListener(control === search ? 'input' : 'change', () => {
+        state[field] = control.value;
+        updateLibrary();
+      });
+    }
+
+    function closeEditor() {
+      let drafted = false;
+      if (state.dirty && state.draft) {
+        drafted = Boolean(writeDraft(state.draft.id || 'new', state.draft));
+        if (!drafted && !window.confirm(t.discard)) return;
+      }
+      state.draft = null;
+      state.dirty = false;
+      dialog.close();
+      if (drafted) render(host, language);
+    }
+
+    function openEditor(record, keepDirty = false) {
+      if (!canWrite) return;
+      const slot = record.id || 'new';
+      const stored = keepDirty ? null : storedDraft(slot);
+      const source = stored ? { ...blank, ...record, ...stored.draft, id: record.id } : { ...blank, ...record };
+      state.draft = { ...source };
+      state.dirty = keepDirty;
+      record = source;
+      const form = element('form', '', 'lab-form');
+      const title = element('h2', record.id ? t.editTitle : t.newTitle);
+      title.id = 'lab-editor-title';
+      form.append(title);
+      const draftNote = element('div', '', 'lab-draft-note');
+      const draftTime = element('span');
+      draftNote.append(draftTime);
+      const formatTime = (iso) => new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(iso));
+      const showSaved = (label, iso) => { draftTime.textContent = `${label} · ${formatTime(iso)}`; draftNote.hidden = false; };
+      draftNote.hidden = true;
+      if (stored) {
+        showSaved(t.draftRestored, stored.savedAt);
+        draftNote.append(button(t.draftDiscard, () => {
+          clearTimeout(autosave);
+          clearDraft(slot);
+          state.dirty = false;
+          dialog.close();
+          openEditor(record.id ? (records ?? []).find((item) => item.id === record.id) ?? { ...blank } : blank);
+        }));
+      }
+      form.append(draftNote);
+      let autosave = 0;
+      const saveDraftNow = () => {
+        clearTimeout(autosave);
+        const savedAt = writeDraft(slot, state.draft);
+        if (savedAt) showSaved(t.draftSaved, savedAt);
+        else { draftTime.textContent = t.draftFail; draftNote.hidden = false; }
+      };
+      for (const field of ['kind', 'title', 'platform', 'link', 'category', 'tags', 'body']) {
+        const label = element('label', t[field]);
+        const input = field === 'category'
+          ? select(t.category, categories.map((item) => [item, item]), record.category)
+          : field === 'kind'
+            ? select(t.kind, kinds.map((item) => [item, t[item]]), record.kind)
+            : element(field === 'body' ? 'textarea' : 'input');
+        input.name = field;
+        input.value = record[field];
+        input.required = ['title', 'body'].includes(field);
+        if (field === 'tags') input.placeholder = t.tagsHint;
+        if (field === 'link') {
+          input.type = 'url';
+          input.placeholder = t.linkHint;
+          input.maxLength = 500;
+          input.autocomplete = 'off';
+        }
+        if (field === 'body') input.rows = 12;
+        else if (!['category', 'kind', 'link'].includes(field)) input.maxLength = 180;
+        input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', () => {
+          state.draft[field] = input.value;
+          state.dirty = true;
+          clearTimeout(autosave);
+          autosave = setTimeout(saveDraftNow, 800);
+        });
+        label.append(input);
+        form.append(label);
+      }
+      const feedback = element('p', '', 'lab-status');
+      feedback.setAttribute('role', 'status');
+      const controls = element('div', '', 'lab-actions');
+      const save = element('button', t.save, 'btn btn--primary');
+      save.type = 'submit';
+      controls.append(save, button(t.draftSave, saveDraftNow), button(t.export, () => download(state.draft)), button(t.cancel, closeEditor));
+      form.append(feedback, controls);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const draft = state.draft;
+        if (![draft.title, draft.body].every((field) => field.trim()) || (draft.kind === 'writeup' && !draft.platform.trim())) {
+          feedback.textContent = t.required;
+          return;
+        }
+        if (draft.link.trim() && !isLink(draft.link.trim())) {
+          feedback.textContent = t.linkInvalid;
+          return;
+        }
+        const latest = read();
+        if (!latest) {
+          feedback.textContent = t.loadFail;
+          return;
+        }
+        const saved = {
+          ...draft,
+          id: draft.id || crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          title: draft.title.trim(),
+          platform: draft.platform.trim(),
+          link: draft.link.trim(),
+          tags: [...new Set(draft.tags.split(',').map((tag) => tag.trim()).filter(Boolean))].join(', '),
+          updated: new Date().toISOString(),
+        };
+        try {
+          localStorage.setItem(key, JSON.stringify([saved, ...latest.filter((item) => item.id !== saved.id)]));
+        } catch {
+          feedback.textContent = t.fail;
+          return;
+        }
+        clearTimeout(autosave);
+        clearDraft(slot);
+        state.selected = saved.id;
+        state.query = state.kind = state.category = state.platform = '';
+        state.draft = null;
+        state.dirty = false;
+        dialog.close();
+        render(host, language);
+        const notice = host.querySelector('.lab-status');
+        notice.textContent = t.created;
+        host.querySelector('.lab-reader h2')?.focus();
+      });
+      dialog.replaceChildren(form);
+      dialog.showModal();
+      form.elements.title.focus();
+    }
+
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeEditor();
+    });
+    lab.append(heading);
+    if (canWrite) lab.append(element('p', t.storage, 'lab-storage'));
+    lab.append(status, tools, count, layout);
+    if (canWrite) lab.append(dialog);
+    host.replaceChildren(lab);
+    updateLibrary();
+    if (state.draft) openEditor(state.draft, state.dirty);
+  }
+
+  return { render };
+})();

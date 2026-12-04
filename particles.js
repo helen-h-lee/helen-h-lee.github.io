@@ -1,43 +1,318 @@
-// A folded particle ribbon: quiet continuous flow, with local pointer displacement.
-function mountParticles(host) {
- if(!host)return()=>{};
- const c=document.createElement('canvas');c.className='particle-field';c.setAttribute('aria-hidden','true');host.prepend(c);
- const ctx=c.getContext('2d');if(!ctx)return()=>c.remove();
- const motion=matchMedia('(prefers-reduced-motion: reduce)');
- let w=0,h=0,frame=0,last=0,t=0,mx=-1000,my=-1000,hover=0,targetHover=0;
- const colors=['#548eff','#79b9ff','#a6daff'];
- const ps=Array.from({length:6600},(_,i)=>({layer:Math.floor(i/2200),u:(i*.61803398875)%1,v:((i*.754877666)%1-.5)*2,r:.45+(i%7)*.08,color:i%3,dx:0,dy:0}));
- function draw(dt=0){
-  ctx.clearRect(0,0,w,h);
-  const mobile=host.clientWidth<700;
-  const scale=mobile?Math.max(w*.58,h*.46):Math.max(w*.48,h*.52),cx=w*(mobile?.53:.54),cy=h*.5;
-  hover+=(targetHover-hover)*.08;
-  for(const p of ps){
-   // Particles travel along an open, folded S-shaped sheet, never a rotating solid.
-   const layer=p.layer,phase=layer*.72;
-   const u=(p.u+t*(.020+layer*.005))%1, a=u*Math.PI*2;
-   const edge=Math.sin(u*Math.PI);
-   const bend=.10*Math.sin(t*.32+a*1.4+phase)+.055*Math.sin(a*3.1-t*.18+phase);
-   const x=Math.sin(a+phase*.38)*(.75-layer*.06)+p.v*(.30+layer*.025)*Math.cos(a*.65+phase)+bend+(layer-1)*.18;
-   const y=(u-.5)*(2.15-layer*.08)+p.v*.30*Math.sin(a*1.1+.6+phase)+.11*Math.sin(a*2-t*.3+phase)+(layer-1)*.06;
-   const z=Math.cos(a+phase)*.45+p.v*.34*Math.cos(a*1.1+.6+phase)+(layer-1)*.16;
-   const persp=3.5/(3.5+z);
-   const px=cx+x*scale*persp,py=cy+y*scale*persp;
-   const vx=px-mx,vy=py-my,dist=Math.hypot(vx,vy),radius=Math.min(110,w*.18);
-   const influence=Math.exp(-dist*dist/(radius*radius)) * hover;
-   const amount=18*influence;
-   const tx=dist>1?vx/dist*amount:0,ty=dist>1?vy/dist*amount:0;
-   const easing=dt?1-Math.exp(-dt*5):1;
-   p.dx+=(tx-p.dx)*easing;p.dy+=(ty-p.dy)*easing;
-   ctx.globalAlpha=(.26+.40*(z+1)/2)*Math.min(1,edge*5)*(layer===1?1:.82);
-   ctx.fillStyle=colors[p.color];ctx.beginPath();ctx.arc(px+p.dx,py+p.dy,p.r*persp,0,Math.PI*2);ctx.fill();
-  }ctx.globalAlpha=1;
- }
- function resize(){w=host.clientWidth;h=host.clientHeight;const d=Math.min(devicePixelRatio||1,2);c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);draw();}
- function tick(now){if(!document.hidden&&now-last>=30){const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;draw(dt);}else if(document.hidden)last=now;frame=requestAnimationFrame(tick);}
- function move(e){if(motion.matches)return;const r=host.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top;targetHover=1;}
- function leave(){targetHover=0;}
- function update(){cancelAnimationFrame(frame);last=performance.now();if(!motion.matches)frame=requestAnimationFrame(tick);else {targetHover=hover=0;draw();}}
- const ro=new ResizeObserver(resize);ro.observe(host);host.addEventListener('pointermove',move);host.addEventListener('pointerleave',leave);motion.addEventListener('change',update);resize();update();
- return()=>{cancelAnimationFrame(frame);ro.disconnect();host.removeEventListener('pointermove',move);host.removeEventListener('pointerleave',leave);motion.removeEventListener('change',update);c.remove();};
-}
+// 배경 파티클: 점들이 "HELEN" 글자를 이루고, 커서에 닿으면 흩어졌다가 천천히 제자리로 돌아옵니다.
+// 위치 계산은 GPU(three.js 렌더 타깃)에서 합니다. three.js(0.150.1, 전역 THREE)가 먼저 로드되어야 하며,
+// WebGL2를 못 쓰면 검은 배경만 남습니다.
+(() => {
+  if (!window.THREE) return;
+
+  const canvas = document.getElementById('bg');
+  const WORD = canvas.dataset.word || 'HELEN'; // <canvas data-word="...">로 글자 변경
+  const mobile = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  const SIZE = mobile ? 128 : 224; // 16,384 / 50,176 particles
+  const COUNT = SIZE * SIZE;
+  const DUST = 0.06; // 글자 밖을 떠다니는 먼지 입자 비율
+
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  } catch {
+    return;
+  }
+  if (!renderer.capabilities.isWebGL2) return;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(DPR);
+  renderer.setClearColor(0x000000, 1);
+  renderer.setSize(innerWidth, innerHeight, false);
+  const POS_TYPE = renderer.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : THREE.HalfFloatType;
+
+  // ---------- helpers ----------
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quadScene = new THREE.Scene();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  quad.frustumCulled = false;
+  quadScene.add(quad);
+  function pass(material, target) {
+    quad.material = material;
+    renderer.setRenderTarget(target);
+    renderer.render(quadScene, quadCam);
+  }
+  function makeRT() {
+    return new THREE.WebGLRenderTarget(SIZE, SIZE, {
+      type: POS_TYPE, format: THREE.RGBAFormat,
+      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+      depthBuffer: false, stencilBuffer: false,
+    });
+  }
+  let rtA = makeRT();
+  let rtB = makeRT();
+  const QUAD_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const quadShader = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
+    vertexShader: QUAD_VERT, fragmentShader, uniforms,
+    depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+  });
+
+  // ---------- 글자 모양에서 목표 위치 뽑기 ----------
+  const rand = new Float32Array(COUNT * 4);
+  for (let i = 0; i < rand.length; i += 1) rand[i] = Math.random();
+
+  const targetData = new Float32Array(COUNT * 4);
+  const targetTex = new THREE.DataTexture(targetData, SIZE, SIZE, THREE.RGBAFormat, THREE.FloatType);
+  targetTex.minFilter = targetTex.magFilter = THREE.NearestFilter;
+
+  // 글자가 들어갈 영역: 소개 칼럼을 피해서 배치
+  function textRegion(w, h) {
+    const about = document.querySelector('#home-hero:not([hidden]) .about');
+    const r = about ? about.getBoundingClientRect() : null;
+    if (r && r.width && r.left > w * 0.4) return { x: 24, y: 90, w: r.left - 64, h: h - 150 };
+    if (r && r.width && r.top > h * 0.3) return { x: 24, y: 130, w: w - 48, h: Math.max(r.top - 150, 120) };
+    return { x: 24, y: 90, w: w - 48, h: h - 150 };
+  }
+
+  let layoutKey = '';
+  function buildTargets() {
+    const w = innerWidth;
+    const h = innerHeight;
+    const region = textRegion(w, h);
+    const key = [w, h, Math.round(region.x), Math.round(region.w), Math.round(region.h)].join(':');
+    if (key === layoutKey) return;
+    layoutKey = key;
+
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const family = '"Arial Black", "Segoe UI Black", "Helvetica Neue", Arial, sans-serif';
+    g.font = `900 100px ${family}`;
+    const spacing = 0.06;
+    const measure = [...WORD].reduce((sum, ch) => sum + g.measureText(ch).width, 0) + spacing * 100 * (WORD.length - 1);
+    const size = Math.min((region.w * 0.94) / measure * 100, region.h * 0.6, 420);
+    g.font = `900 ${size}px ${family}`;
+    g.textBaseline = 'middle';
+    g.fillStyle = '#fff';
+    let x = region.x + (region.w - (measure * size) / 100) / 2;
+    const y = region.y + region.h / 2;
+    for (const ch of WORD) {
+      g.fillText(ch, x, y);
+      x += g.measureText(ch).width + spacing * size;
+    }
+
+    // 가로 줄무늬(스캔라인)처럼 줄을 건너뛰며 샘플링
+    const img = g.getImageData(0, 0, w, h).data;
+    const step = Math.max(2, Math.round(size / 110));
+    const pts = [];
+    for (let py = 0; py < h; py += step) {
+      if (Math.floor(py / step) % 4 === 3) continue;
+      for (let px = 0; px < w; px += step) {
+        if (img[(py * w + px) * 4 + 3] > 140) pts.push(px, py);
+      }
+    }
+    if (!pts.length) return;
+    const n = pts.length / 2;
+    for (let i = 0; i < COUNT; i += 1) {
+      const o = i * 4;
+      if (rand[o + 3] < DUST) {
+        targetData[o] = rand[o] * w;
+        targetData[o + 1] = rand[o + 1] * h;
+        targetData[o + 2] = 1; // dust
+      } else {
+        const k = Math.floor(rand[o + 2] * n) * 2;
+        targetData[o] = pts[k] + (rand[o] - 0.5) * step * 0.9;
+        targetData[o + 1] = pts[k + 1] + (rand[o + 1] - 0.5) * step * 0.4;
+        targetData[o + 2] = 0;
+      }
+      targetData[o + 3] = 1;
+    }
+    targetTex.needsUpdate = true;
+  }
+  buildTargets();
+
+  // 시작 위치: 화면 전체에 흩뿌린 뒤 글자로 모이도록
+  const startData = new Float32Array(COUNT * 4);
+  for (let i = 0; i < COUNT; i += 1) {
+    startData[i * 4] = Math.random() * innerWidth;
+    startData[i * 4 + 1] = Math.random() * innerHeight;
+  }
+  const startTex = new THREE.DataTexture(startData, SIZE, SIZE, THREE.RGBAFormat, THREE.FloatType);
+  startTex.needsUpdate = true;
+  const copyMat = quadShader('uniform sampler2D t; varying vec2 vUv; void main() { gl_FragColor = texture2D(t, vUv); }', { t: { value: startTex } });
+  pass(copyMat, rtA);
+
+  const randTex = new THREE.DataTexture(rand, SIZE, SIZE, THREE.RGBAFormat, THREE.FloatType);
+  randTex.minFilter = randTex.magFilter = THREE.NearestFilter;
+  randTex.needsUpdate = true;
+
+  // ---------- simulation: xy = 위치(px), zw = 속도 ----------
+  const simMat = quadShader(/* glsl */`
+    precision highp float;
+    uniform sampler2D uState, uTarget, uRand;
+    uniform vec2 uMouse, uMouseVel;
+    uniform float uRadius, uHZ, uTime;
+    varying vec2 vUv;
+    void main() {
+      vec4 s = texture2D(uState, vUv);
+      vec4 t = texture2D(uTarget, vUv);
+      vec4 r = texture2D(uRand, vUv);
+      vec2 pos = s.xy, vel = s.zw;
+      vec2 target = t.xy;
+      if (t.z > 0.5) target += vec2(sin(uTime * 0.3 + r.x * 40.0), cos(uTime * 0.25 + r.y * 40.0)) * 30.0;
+      else target += vec2(sin(uTime * 2.0 + r.y * 60.0), 0.0) * 0.6;
+
+      float k = mix(0.004, 0.011, r.z);
+      vel += (target - pos) * k * uHZ;
+
+      vec2 d = pos - uMouse;
+      float dist = length(d);
+      if (dist < uRadius) {
+        float f = 1.0 - dist / uRadius;
+        vec2 dir = dist > 0.001 ? d / dist : vec2(r.x - 0.5, r.y - 0.5);
+        vel += dir * f * f * 7.0 * uHZ;
+        vel += vec2(-dir.y, dir.x) * f * 1.5 * uHZ * (r.w - 0.5);
+        vel += uMouseVel * f * 0.25;
+      }
+      vel *= pow(0.92, uHZ);
+      pos += vel * uHZ;
+      gl_FragColor = vec4(pos, vel);
+    }`, {
+    uState: { value: null }, uTarget: { value: targetTex }, uRand: { value: randTex },
+    uMouse: { value: new THREE.Vector2(-9999, -9999) }, uMouseVel: { value: new THREE.Vector2() },
+    uRadius: { value: mobile ? 80 : 120 }, uHZ: { value: 1 }, uTime: { value: 0 },
+  });
+
+  // ---------- rendering ----------
+  const lookup = new Float32Array(COUNT * 3);
+  for (let i = 0; i < COUNT; i += 1) {
+    lookup[i * 3] = ((i % SIZE) + 0.5) / SIZE;
+    lookup[i * 3 + 1] = (Math.floor(i / SIZE) + 0.5) / SIZE;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(lookup, 3));
+
+  const pointsMat = new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: {
+      uState: { value: null }, uTarget: { value: targetTex }, uRand: { value: randTex },
+      uView: { value: new THREE.Vector2(innerWidth, innerHeight) },
+      uDPR: { value: DPR }, uTime: { value: 0 },
+      uGlitch: { value: new THREE.Vector4(0, 0, 0, 0) }, // strength, bandY, bandH, shift
+    },
+    vertexShader: /* glsl */`
+      uniform sampler2D uState, uTarget, uRand;
+      uniform vec2 uView;
+      uniform float uDPR, uTime;
+      uniform vec4 uGlitch;
+      varying vec3 vColor;
+      void main() {
+        vec4 s = texture2D(uState, position.xy);
+        vec4 r = texture2D(uRand, position.xy);
+        float dust = texture2D(uTarget, position.xy).z;
+        vec2 pos = s.xy;
+        float speed = length(s.zw);
+
+        // 글리치: 가로 띠 하나를 잠깐 옆으로 밀기
+        float inBand = step(abs(pos.y - uGlitch.y), uGlitch.z);
+        pos.x += inBand * uGlitch.w * uGlitch.x;
+
+        vec3 cyan = vec3(0.22, 0.95, 1.0);
+        vec3 hot = vec3(1.0, 0.23, 0.83);
+        vec3 col = mix(cyan, hot, step(0.965, r.x));
+        col = mix(col, hot, inBand * uGlitch.x * 0.8);
+        float glow = clamp(speed / 6.0, 0.0, 1.0);
+        col = mix(col, vec3(1.0), glow * 0.7);
+        float flicker = 0.75 + 0.25 * sin(uTime * (3.0 + r.y * 6.0) + r.w * 30.0);
+        float bright = mix(0.42, 0.75, r.z) * flicker + glow * 0.6;
+        vColor = col * bright * mix(1.0, 0.35, dust);
+
+        gl_PointSize = (mix(1.4, 2.4, r.y) + glow * 1.5) * uDPR;
+        gl_Position = vec4(pos.x / uView.x * 2.0 - 1.0, 1.0 - pos.y / uView.y * 2.0, 0.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vColor;
+      void main() { gl_FragColor = vec4(vColor, 1.0); }`,
+  });
+  const scene = new THREE.Scene();
+  const points = new THREE.Points(geometry, pointsMat);
+  points.frustumCulled = false;
+  scene.add(points);
+  const camera = new THREE.Camera();
+
+  // ---------- input ----------
+  const mouse = { x: -9999, y: -9999, px: -9999, py: -9999, active: false };
+  function setPointer(x, y) {
+    if (!mouse.active) { mouse.px = x; mouse.py = y; }
+    mouse.x = x; mouse.y = y; mouse.active = true;
+  }
+  addEventListener('pointermove', (e) => setPointer(e.clientX, e.clientY), { passive: true });
+  const onTouch = (e) => { const t = e.touches[0]; if (t) setPointer(t.clientX, t.clientY); };
+  addEventListener('touchstart', onTouch, { passive: true });
+  addEventListener('touchmove', onTouch, { passive: true });
+  const leave = () => { mouse.active = false; mouse.x = mouse.y = -9999; };
+  addEventListener('touchend', leave, { passive: true });
+  document.documentElement.addEventListener('pointerleave', leave);
+
+  addEventListener('resize', () => {
+    renderer.setSize(innerWidth, innerHeight, false);
+    pointsMat.uniforms.uView.value.set(innerWidth, innerHeight);
+    buildTargets();
+  });
+  // 언어 전환·화면 이동으로 소개 칼럼 크기가 바뀌면 글자 위치를 다시 계산
+  setInterval(buildTargets, 700);
+
+  // ---------- HUD ----------
+  const hudCursor = document.getElementById('hud-cursor');
+  const hudState = document.getElementById('hud-state');
+  let hudTick = 0;
+  let disturbed = 0;
+  const pad = (v) => String(Math.max(0, Math.round(v))).padStart(4, '0');
+
+  // ---------- loop ----------
+  const glitch = pointsMat.uniforms.uGlitch.value;
+  let nextGlitch = 2.5;
+  let glitchEnd = 0;
+  let last = performance.now();
+  let time = 0;
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 1 / 20);
+    last = now;
+    time += dt;
+    const HZ = dt * 60;
+
+    const mv = simMat.uniforms.uMouseVel.value;
+    if (mouse.active) {
+      mv.set((mouse.x - mouse.px) / Math.max(HZ, 0.01), (mouse.y - mouse.py) / Math.max(HZ, 0.01));
+      if (mv.length() > 1.5) disturbed = time;
+    } else {
+      mv.set(0, 0);
+    }
+    mouse.px = mouse.x;
+    mouse.py = mouse.y;
+
+    if (time > nextGlitch) {
+      glitchEnd = time + 0.08 + Math.random() * 0.14;
+      nextGlitch = time + 1.8 + Math.random() * 3.5;
+      glitch.set(1, innerHeight * (0.2 + Math.random() * 0.6), 6 + Math.random() * 26, (Math.random() - 0.5) * 70);
+    }
+    if (time > glitchEnd) glitch.x = 0;
+
+    const u = simMat.uniforms;
+    u.uState.value = rtA.texture;
+    u.uMouse.value.set(mouse.x, mouse.y);
+    u.uHZ.value = HZ;
+    u.uTime.value = time;
+    pass(simMat, rtB);
+    [rtA, rtB] = [rtB, rtA];
+
+    pointsMat.uniforms.uState.value = rtA.texture;
+    pointsMat.uniforms.uTime.value = time;
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+
+    if (hudCursor && (hudTick += 1) % 4 === 0) {
+      if (mouse.active) hudCursor.textContent = `X ${pad(mouse.x)} · Y ${pad(mouse.y)}`;
+      const active = time - disturbed < 1.2;
+      hudState.textContent = active ? 'FIELD · DISRUPTED' : 'FIELD · STABLE';
+      hudState.classList.toggle('is-active', active);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

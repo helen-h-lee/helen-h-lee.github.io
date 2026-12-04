@@ -1,29 +1,89 @@
 <!doctype html>
 <html lang="ko">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Haram Lee — Portfolio</title>
-    <link rel="stylesheet" href="style.css?v=20261103-particles" />
-    <link rel="stylesheet" href="theme.css?v=20261103-particles" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>이하람 개인 페이지</title>
+    <meta name="description" content="청주대학교 디지털 보안학과 이하람의 포트폴리오.">
+    <meta name="theme-color" content="#000000">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="이하람 · 디지털 보안 포트폴리오">
+    <meta property="og:description" content="청주대학교 디지털 보안학과 이하람의 포트폴리오.">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23000'/%3E%3Ccircle cx='20' cy='20' r='17' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M14 12v16M26 12v16M14 20h12' stroke='%2338f3ff' stroke-width='2.4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css?v=wf-1">
   </head>
-  <body>
-    <div class="site">
-      <header>
-        <a class="brand" href="#home">H. LEE<span>PERSONAL PORTFOLIO</span></a>
-        <nav aria-label="메인 메뉴" id="nav"></nav>
-        <div class="languages" aria-label="Language">
-          <button data-lang="ko">KR</button><span>/</span><button data-lang="en">EN</button>
+  <body data-view="home">
+    <canvas id="bg" aria-hidden="true"></canvas>
+
+    <header class="topbar">
+      <a class="skip-link" href="#main" data-copy="skip">본문으로 건너뛰기</a>
+      <a class="brand" href="index.html" aria-current="page">
+        <svg class="brand__mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18.5" fill="none" stroke="#fff" stroke-width="1.6"/>
+          <path d="M14 12.5v15M26 12.5v15M14 20h12" fill="none" stroke="#fff" stroke-width="1.6"/>
+          <circle cx="20" cy="20" r="2.2" fill="#38f3ff"/>
+        </svg>
+        <span class="brand__text">
+          <span class="brand__name" lang="en">Haram Lee</span>
+          <span class="brand__sub" lang="en">Digital security</span>
+        </span>
+      </a>
+      <div class="topbar__right">
+        <nav id="nav" aria-label="메인 메뉴">
+          <a href="?view=activities">활동</a>
+          <a href="?view=credentials">자격·수상</a>
+          <a href="?view=profile">프로필</a>
+        </nav>
+        <div class="languages" role="group" aria-label="Language">
+          <button type="button" data-lang="ko" lang="ko" aria-label="한국어" aria-pressed="true">KO</button>
+          <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
         </div>
-      </header>
-      <main id="main"></main>
-      <footer>
-        <span>© HARAM LEE</span>
-        <span id="draft"></span>
-      </footer>
-    </div>
-    <script src="content.js?v=20261103-opic"></script>
-    <script src="particles.js?v=20261103-particles"></script>
-    <script src="app-click-details.js?v=20261103-contact"></script>
+        <span class="counter" id="record-count" role="img" aria-label="공개 기록 수">00</span>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="ui" id="home-hero" aria-labelledby="hero-h">
+        <h1 class="visually-hidden" id="hero-h" data-copy="hero">이하람 개인 페이지</h1>
+
+        <div class="hud" aria-hidden="true">
+          <span>SYS // H.LEE PORTFOLIO</span>
+          <span id="hud-cursor">X 0000 · Y 0000</span>
+          <span id="hud-state">FIELD · STABLE</span>
+        </div>
+
+        <div class="about">
+          <section>
+            <h2 id="about-info-h">[소개]</h2>
+            <p id="about-info">청주대학교 디지털 보안학과에 재학 중인 이하람입니다.</p>
+            <p id="about-intro">활동과 학습, 자격을 정리한 개인 포트폴리오입니다.</p>
+          </section>
+          <section>
+            <h2 id="about-focus-h">[활동 분야]</h2>
+            <ul id="about-focus"></ul>
+          </section>
+          <section>
+            <h2 id="about-certs-h">[자격·어학]</h2>
+            <ul id="about-certs"></ul>
+          </section>
+          <section class="site-contact">
+            <h2 id="about-contact-h">[연락]</h2>
+            <div class="contact-links" role="group" aria-label="연락처">
+              <a href="https://github.com/helen-h-lee" target="_blank" rel="noopener noreferrer">GitHub -&gt; helen-h-lee</a>
+              <a href="mailto:haramlee.helen@gmail.com">Mail -&gt; haramlee.helen@gmail.com</a>
+              <a href="lab/" id="about-lab">LAB -&gt; 라이트업 · 공부 노트</a>
+            </div>
+          </section>
+        </div>
+      </section>
+      <div id="route-content" hidden></div>
+    </main>
+
+    <script src="content.js?v=editorial-3"></script>
+    <script src="app.js?v=wf-1"></script>
+    <script src="home.js?v=2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js" defer></script>
+    <script src="particles.js?v=2" defer></script>
   </body>
 </html>

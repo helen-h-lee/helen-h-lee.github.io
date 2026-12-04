@@ -1,0 +1,220 @@
+/* LAB 전용 스타일. 공통 색상·글꼴·상단 바는 ../style.css를 따릅니다. */
+
+#lab-root {
+  position: fixed;
+  inset: 100px 0 0;
+  z-index: 2;
+  overflow-y: auto;
+  padding: 0 var(--gap) 72px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.lab { max-width: 1240px; }
+
+/* 제목 영역 */
+.lab-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.lab-heading > div:first-child::before { content: "SYS // 04 — LAB"; display: block; color: var(--muted); font-size: 11px; }
+.lab-heading h1 { margin-top: 10px; color: #fff; font-size: clamp(28px, 4vw, 48px); line-height: 1; }
+.lab-heading h1::before, .lab-heading h1::after { color: var(--accent); }
+.lab-heading h1::before { content: "["; }
+.lab-heading h1::after { content: "]"; }
+.lab-heading h1:focus { outline: none; }
+.lab-intro { margin-top: 10px; color: var(--muted); }
+.lab-storage { margin-top: 14px; color: var(--muted); font-size: 11px; text-transform: none; }
+.lab-status { margin-top: 12px; color: var(--hot); }
+.lab-status:empty { display: none; }
+
+/* 버튼 */
+.lab-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lab .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: rgb(0 0 0 / 70%);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color .3s, background .3s, opacity .3s;
+}
+.lab .btn:hover { border-color: var(--accent); }
+.lab .btn--primary { border-color: var(--accent); background: var(--accent); color: #000; }
+.lab .btn--primary:hover { opacity: .8; }
+
+/* 검색·필터 */
+.lab-tools {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-top: 22px;
+}
+.lab :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: rgb(0 0 0 / 78%);
+  color: #fff;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+}
+.lab :is(input, select, textarea):focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 1px var(--accent); }
+.lab input[type="search"] {
+  padding-left: 34px;
+  background: rgb(0 0 0 / 78%) no-repeat 12px 50% / 12px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1h5v1H2v8h4v1H1z' fill='%2338f3ff'/%3E%3Cpath d='M8 4l3 2-3 2' fill='none' stroke='%2338f3ff'/%3E%3C/svg%3E");
+}
+.lab :is(input, textarea)::placeholder { color: #5c5c5c; text-transform: uppercase; }
+.lab select option { background: #000; }
+.lab-count { margin-block: 18px 10px; color: var(--accent); font-size: 11px; }
+.lab-count::before { content: "> "; }
+
+/* 목록 + 읽기 */
+.lab-layout { display: grid; grid-template-columns: minmax(240px, 4fr) minmax(0, 8fr); gap: 20px; align-items: start; }
+.lab-library { border-top: 1px solid var(--line); }
+.lab-library:has(.lab-empty) { grid-column: 1 / -1; border: 0; }
+.lab-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: rgb(0 0 0 / 62%);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background .3s;
+}
+.lab-row:hover { background: rgb(56 243 255 / 6%); }
+.lab-row[aria-current] { background: rgb(56 243 255 / 10%); box-shadow: inset 2px 0 0 var(--accent); }
+.lab-row strong { color: #fff; font-weight: 400; text-transform: none; }
+.lab-row time { color: var(--muted); font-size: 11px; }
+.lab-label { color: var(--accent); font-size: 11px; }
+.lab-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  border: 1px dashed #3a3a3a;
+  background: rgb(0 0 0 / 60%);
+  color: var(--muted);
+}
+.lab-empty::before { content: "// NO SIGNAL"; display: block; margin-bottom: 8px; color: var(--hot); font-size: 11px; }
+
+.lab-reader {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: rgb(0 0 0 / 76%);
+  backdrop-filter: blur(6px);
+}
+.lab-reader::before, .lab-reader::after {
+  content: "";
+  position: absolute;
+  width: 10px; height: 10px;
+  border: 1px solid var(--accent);
+}
+.lab-reader::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.lab-reader::after { right: -1px; bottom: -1px; border-left: 0; border-top: 0; }
+.lab-reader h2 { margin-block: 8px 10px; color: #fff; font-size: clamp(18px, 2.4vw, 26px); line-height: 1.25; text-transform: none; overflow-wrap: anywhere; }
+.lab-reader h2:focus { outline: none; }
+.lab-tags { margin-bottom: 14px; color: var(--muted); font-size: 11px; }
+.lab-tags::before { content: "#"; color: var(--accent); }
+.lab-tags:empty { display: none; }
+.lab-body {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-transform: none;
+  line-height: 1.75;
+}
+.lab-body > * + * { margin-top: 14px; }
+.lab-body h3 { color: var(--accent); font-size: 14px; }
+.lab-body h3::before { content: "## "; color: var(--muted); }
+.lab-body pre {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--hot);
+  background: #050505;
+  color: #b8fbff;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+/* 편집기 (내 컴퓨터에서 파일로 열었을 때) */
+.lab-dialog {
+  width: min(760px, calc(100% - 24px));
+  max-height: 90dvh;
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--accent);
+  background: #030303;
+  color: var(--text);
+}
+.lab-dialog::backdrop { background: rgb(0 0 0 / 80%); backdrop-filter: blur(3px); }
+.lab-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.lab-form > :is(h2, p, div, label:has(textarea)) { grid-column: 1 / -1; }
+.lab-form h2 { color: #fff; font-size: 20px; }
+.lab-form h2::before { content: "> "; color: var(--accent); }
+.lab-form label { display: grid; gap: 6px; align-content: start; min-width: 0; color: var(--muted); font-size: 11px; }
+.lab-form textarea { min-height: 260px; resize: vertical; font-size: 13px; line-height: 1.6; }
+
+@media (max-width: 760px) {
+  #lab-root { top: 136px; }
+  .lab-tools { grid-template-columns: 1fr 1fr; }
+  .lab-tools input { grid-column: 1 / -1; }
+  .lab-layout { grid-template-columns: 1fr; }
+  .lab-reader { position: static; }
+  .lab-form { grid-template-columns: 1fr; }
+}
+
+/* 문제 링크 · 임시저장 */
+.lab-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 14px;
+  padding: 6px 10px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+  transition: opacity .3s;
+}
+.lab-link:hover { opacity: .7; }
+.lab-link__host { color: var(--muted); font-size: 11px; text-transform: none; }
+.lab-draft-badge { margin-left: 8px; padding: 0 5px; border: 1px solid var(--hot); color: var(--hot); font-size: 10px; }
+.lab-draft-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--hot);
+  color: var(--hot);
+  font-size: 11px;
+}
+.lab-draft-note[hidden] { display: none; }
+.lab-draft-note .btn { min-height: 28px; }

@@ -1,38 +1,48 @@
-const copy = portfolioContent;
-
+const routes = ['home', 'activities', 'credentials', 'profile'];
 const languageStorageKey = 'portfolio-language';
-let lang = 'ko';
+const main = document.querySelector('#main');
+const routeContent = document.querySelector('#route-content');
+const hero = document.querySelector('#home-hero');
+const brand = document.querySelector('.brand');
+const nav = document.querySelector('#nav');
+const languageButtons = document.querySelectorAll('[data-lang]');
+const pageCopy = {
+  ko: {
+    skip: '본문으로 건너뛰기',
+    homeIntro: '이하람 개인 페이지',
+    hero: '이하람 개인 페이지',
+    contact: '연락처',
+    navLabel: '메인 메뉴',
+    home: '홈',
+    headings: ['홈', '활동', '자격·수상', '프로필'],
+  },
+  en: {
+    skip: 'Skip to content',
+    homeIntro: 'Personal website',
+    hero: 'Haram Lee · Personal website',
+    contact: 'Contact',
+    navLabel: 'Main navigation',
+    home: 'Home',
+    headings: ['Home', 'Activities', 'Credentials', 'Profile'],
+  },
+};
 
-// Storage can be disabled by browser privacy settings.
+let lang = 'ko';
 try {
   const savedLanguage = localStorage.getItem(languageStorageKey);
-  if (Object.hasOwn(copy, savedLanguage)) lang = savedLanguage;
+  if (Object.hasOwn(pageCopy, savedLanguage)) lang = savedLanguage;
 } catch {
-  // Keep the default language when storage is unavailable.
+  // Use Korean when storage is unavailable.
 }
-const routes = ['home', 'activities', 'credentials', 'profile'];
-const main = document.querySelector('#main');
 
-// 콘텐츠는 HTML이 아닌 일반 텍스트로 표시합니다.
-function escapeContent(value) {
-  if (Array.isArray(value)) return value.map(escapeContent);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, escapeContent(item)]),
-    );
-  }
-  if (typeof value !== 'string') return value;
-  return value.replace(
-    /[&<>"']/g,
-    (character) =>
-      ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;',
-      })[character],
-  );
+function escapeText(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character]);
 }
 
 function koreanDateKey(now = new Date()) {
@@ -46,336 +56,272 @@ function koreanDateKey(now = new Date()) {
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
 
-function certificateSection(records, expired = false, language = false) {
-  const en = lang === 'en';
-  const title = language ? (en ? 'Languages' : '어학') : expired
-    ? en
-      ? 'Past qualifications'
-      : '지난 자격 이력'
-    : en
-      ? 'Certifications'
-      : '자격증';
-  return `
-    <section class="credential-group">
-      <h2 class="category-heading">${title}</h2>
-      ${
-        records.length
-          ? records
-              .map(
-                (record) => `
-        <article class="record">
-          <span class="date">${en ? 'Acquired' : '취득일'}<br><time datetime="${record.acquired}">${record.acquired}</time></span>
-          <div>
-            <h3>${escapeContent(record.name[lang])} · ${escapeContent(record.grade[lang])}</h3>
-            <p>${escapeContent(record.issuer[lang])}</p>
-            <p class="certificate-validity">${
-              record.expires
-                ? `${expired ? (en ? 'Expired' : '만료') : en ? 'Valid through' : '유효기간'} · <time datetime="${record.expires}">${record.expires}</time>`
-                : en
-                  ? 'No expiration date'
-                  : '유효기간 없음'
-            }</p>
-            <div class="certificate-documents">${record.documents
-              .map(
-                (doc) => `
-              <a href="${encodeURI(doc.path)}" target="_blank" rel="noopener noreferrer">${escapeContent(doc.label[lang])} ↗ <span class="small">PDF</span></a>
-            `,
-              )
-              .join('')}</div>
-          </div>
-          <span class="certificate-status">${expired ? (en ? 'Expired' : '만료') : en ? 'Valid' : '유효'}</span>
-        </article>
-      `,
-              )
-              .join('')
-          : `<p class="muted">${en ? 'No qualifications listed.' : '등록된 자격증이 없습니다.'}</p>`
-      }
-    </section>
-  `;
+// ---------- 공통 조각 ----------
+const ui = {
+  ko: {
+    kicker: ['', 'SYS // 01 — ACTIVITIES', 'SYS // 02 — CREDENTIALS', 'SYS // 03 — PROFILE'],
+    period: '기간', role: '역할', detail: '[상세]', index: '[목록]',
+    mediaSlot: '사진 · 포스터 자리', linkSlot: '관련 자료 링크 자리', tagSlot: '태그 자리',
+    valid: '유효', expired: '만료', validThrough: '유효기간', noExpiry: '유효기간 없음',
+    groups: { certs: '자격증', awards: '수상', languages: '어학', education: '교육 이수', past: '지난 자격' },
+    eduSlot: '교육 이수 내역 추가 예정',
+    photoSlot: '사진 자리',
+    intro: '[소개]', facts: '[기본 정보]', skills: '[기술 · 관심 분야]', skillsSlot: ['기술 스택 자리', '관심 분야 자리', '사용 도구 자리'],
+    contact: '[연락]', labLink: 'LAB -> 라이트업 · 공부 노트',
+  },
+  en: {
+    kicker: ['', 'SYS // 01 — ACTIVITIES', 'SYS // 02 — CREDENTIALS', 'SYS // 03 — PROFILE'],
+    period: 'Period', role: 'Role', detail: '[detail]', index: '[index]',
+    mediaSlot: 'Photo / poster slot', linkSlot: 'Related link slot', tagSlot: 'Tag slot',
+    valid: 'Valid', expired: 'Expired', validThrough: 'Valid through', noExpiry: 'No expiration date',
+    groups: { certs: 'Certifications', awards: 'Awards', languages: 'Languages', education: 'Education', past: 'Past qualifications' },
+    eduSlot: 'Courses to be added',
+    photoSlot: 'Photo slot',
+    intro: '[info]', facts: '[facts]', skills: '[skills · interests]', skillsSlot: ['Tech stack slot', 'Interests slot', 'Tools slot'],
+    contact: '[connect]', labLink: 'LAB -> write-ups · study notes',
+  },
+};
+const slot = (text, extra = '') => `<div class="wf-slot ${extra}"><span>${escapeText(text)}</span></div>`;
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// ---------- 활동: 왼쪽 목록 + 오른쪽 상세 ----------
+let selectedActivity = 0;
+function activityDetail(content, index) {
+  const t = ui[lang];
+  const item = content.items[index];
+  if (!item) return '';
+  return `<p class="wf-label">${t.detail} ${pad2(index + 1)} / ${pad2(content.items.length)}</p>
+    <h2 class="act-title">${escapeText(item.title)}</h2>
+    <dl class="wf-facts">
+      <div><dt>${t.period}</dt><dd>${escapeText(item.date)}</dd></div>
+      <div><dt>${t.role}</dt><dd>${escapeText(item.role)}</dd></div>
+    </dl>
+    <p class="act-desc">${escapeText(item.description)}</p>
+    ${slot(t.mediaSlot, 'wf-slot--media')}
+    <div class="wf-slot-row">${slot(t.linkSlot)}${slot(t.tagSlot)}</div>`;
+}
+function activities(content) {
+  const t = ui[lang];
+  if (selectedActivity >= content.items.length) selectedActivity = 0;
+  const rows = content.items.map((item, i) => `
+    <li><button type="button" class="act-row" data-activity="${i}" aria-pressed="${i === selectedActivity}" aria-controls="act-detail">
+      <span class="act-row__no">${pad2(i + 1)}</span>
+      <span class="act-row__date">${escapeText(item.date)}</span>
+      <span class="act-row__title">${escapeText(item.title)}</span>
+      <span class="act-row__role">${escapeText(item.role)}</span>
+    </button></li>`).join('');
+  return `<div class="wf-activities">
+    <section class="act-index"><p class="wf-label">${t.index}</p><ol>${rows}</ol></section>
+    <article class="act-detail wf-panel" id="act-detail" aria-live="polite">${activityDetail(content, selectedActivity)}</article>
+  </div>`;
 }
 
-function awardSection() {
-  const en = lang === 'en';
-  return `
-    <section class="credential-group" aria-labelledby="awards-heading">
-      <h2 id="awards-heading" class="category-heading">${en ? 'Awards' : '수상'}</h2>
-      <div class="award-groups">${['internal', 'external']
-        .map((category) => {
-          const records = portfolioAwards.filter((award) => award.category === category);
-          const heading =
-            category === 'internal'
-              ? en
-                ? 'On-campus awards'
-                : '교내 수상'
-              : en
-                ? 'External awards'
-                : '교외 수상';
-          return `
-          <section class="award-group" aria-labelledby="awards-${category}">
-            <h3 id="awards-${category}" class="category-heading">${heading}</h3>
-            ${
-              records.length
-                ? records
-                    .map(
-                      (award) => `
-              <article class="record">
-                <span class="date">${escapeContent(award.period[lang])}</span>
-                <div>
-                  <h4 class="award-title">${escapeContent(award.title[lang])} — ${escapeContent(award.prize[lang])}</h4>
-                </div>
-              </article>
-            `,
-                    )
-                    .join('')
-                : `<p class="muted">${en ? 'No awards listed yet.' : '등록된 수상 이력이 없습니다.'}</p>`
-            }
-          </section>
-        `;
-        })
-        .join('')}</div>
-    </section>
-  `;
+// ---------- 자격·수상: 요약 수치 + 분류별 카드 ----------
+function certCard(entry, today) {
+  const t = ui[lang];
+  const expired = entry.expires && entry.expires < today;
+  const docs = entry.documents.map((d) =>
+    `<a class="link" href="${escapeText(encodeURI(d.path))}" target="_blank" rel="noopener noreferrer">${escapeText(d.label[lang])} · PDF</a>`).join('');
+  return `<article class="cred-card${expired ? ' is-expired' : ''}">
+    <header><span class="cred-status">${expired ? t.expired : t.valid}</span><time datetime="${escapeText(entry.acquired)}">${escapeText(entry.acquired)}</time></header>
+    <h3>${escapeText(entry.name[lang])}</h3>
+    <p class="cred-grade">${escapeText(entry.grade[lang])}</p>
+    <p class="cred-issuer">${escapeText(entry.issuer[lang])}</p>
+    <p class="cred-valid">${entry.expires ? `${t.validThrough} · ${escapeText(entry.expires)}` : t.noExpiry}</p>
+    <div class="cred-docs">${docs}</div>
+  </article>`;
+}
+function credGroup(id, title, cards) {
+  return `<section class="cred-group" id="cred-${id}">
+    <h2>[${escapeText(title)}] <span>${pad2(cards.count)}</span></h2>
+    <div class="cred-grid">${cards.html}</div>
+  </section>`;
+}
+function credentials() {
+  const t = ui[lang];
+  const today = koreanDateKey();
+  const active = portfolioCertificates.filter(({ expires }) => !expires || expires >= today);
+  const past = portfolioCertificates.filter(({ expires }) => expires && expires < today);
+  const awardCards = portfolioAwards.map((a) => `<article class="cred-card cred-card--award">
+      <header><span class="cred-status">${escapeText(a.prize[lang])}</span><span>${escapeText(a.period[lang])}</span></header>
+      <h3>${escapeText(a.title[lang])}</h3>
+    </article>`).join('');
+  const stats = [
+    ['certs', t.groups.certs, active.length],
+    ['awards', t.groups.awards, portfolioAwards.length],
+    ['languages', t.groups.languages, portfolioLanguages.length],
+    ['education', t.groups.education, 0],
+  ];
+  return `<div class="cred-summary">${stats.map(([id, label, n]) =>
+      `<a class="cred-stat" href="#cred-${id}"><span class="cred-stat__n">${pad2(n)}</span><span>${escapeText(label)}</span></a>`).join('')}</div>
+    ${credGroup('certs', t.groups.certs, { count: active.length, html: active.map((c) => certCard(c, today)).join('') })}
+    ${credGroup('awards', t.groups.awards, { count: portfolioAwards.length, html: awardCards })}
+    ${credGroup('languages', t.groups.languages, { count: portfolioLanguages.length, html: portfolioLanguages.map((c) => certCard(c, today)).join('') })}
+    ${credGroup('education', t.groups.education, { count: 0, html: slot(t.eduSlot, 'wf-slot--card') })}
+    ${past.length ? credGroup('past', t.groups.past, { count: past.length, html: past.map((c) => certCard(c, today)).join('') }) : ''}`;
 }
 
-let pageEntranceAnimation;
-
-function setupExpandableRecords() {
-  const candidates = main.querySelectorAll('.activity-group, .credential-group .record');
-  candidates.forEach((record) => {
-    if (record.closest('.award-group')) return;
-    const heading = record.querySelector('h2, h3, h4');
-    if (!heading) return;
-
-    const details = document.createElement('details');
-    details.className = 'expandable-record';
-    const summary = document.createElement('summary');
-    const title = document.createElement('span');
-    title.className = 'expandable-title';
-    title.textContent = heading.textContent;
-    const meta = document.createElement('span');
-    meta.className = 'expandable-meta';
-    if (record.classList.contains('activity-group')) {
-      meta.textContent = record.querySelector('.date')?.textContent || '';
-    } else if (heading.classList.contains('award-title')) {
-      meta.textContent = record.querySelector('.date')?.textContent || '';
-    } else {
-      meta.textContent = record.querySelector('.certificate-status')?.textContent || '';
-    }
-    const label = document.createElement('span');
-    label.className = 'expandable-label';
-    label.append(title, meta);
-    const action = document.createElement('span');
-    action.className = 'expandable-action';
-    summary.append(label, action);
-    const body = document.createElement('div');
-    body.className = 'expandable-body';
-
-    heading.remove();
-    record.querySelector('.activity-heading')?.remove();
-    record.querySelectorAll('.index').forEach((index) => index.remove());
-    record.replaceWith(details);
-    body.append(record);
-    details.append(summary, body);
-
-    let expanded = false;
-    let expansionAnimation;
-    const setExpanded = (next) => {
-      expanded = next;
-      const fromHeight = details.getBoundingClientRect().height;
-      expansionAnimation?.cancel();
-      details.style.height = '';
-      details.open = true;
-      const toHeight = next ? details.getBoundingClientRect().height : summary.getBoundingClientRect().height + 1;
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reducedMotion || typeof details.animate !== 'function') {
-        details.open = next;
-        updateLabel();
-        return;
-      }
-      details.style.overflow = 'hidden';
-      expansionAnimation = details.animate(
-        [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
-        { duration: 300, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' },
-      );
-      expansionAnimation.onfinish = () => {
-        details.open = expanded;
-        details.style.overflow = '';
-        expansionAnimation = undefined;
-      };
-      updateLabel();
-    };
-    const updateLabel = () => {
-      action.textContent = expanded
-        ? (lang === 'en' ? 'Close −' : '접기 −')
-        : (lang === 'en' ? 'Details +' : '자세히 보기 +');
-    };
-    details.addEventListener('toggle', updateLabel);
-    summary.addEventListener('click', (event) => {
-      event.preventDefault();
-      setExpanded(!expanded);
-      updateLabel();
-    });
-    updateLabel();
-  });
-}
-
-function animatePageEntrance() {
-  pageEntranceAnimation?.cancel();
-  if (
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    typeof main.animate !== 'function'
-  )
-    return;
-
-  pageEntranceAnimation = main.animate(
-    [
-      { opacity: 0, transform: 'translateY(5px)' },
-      { opacity: 1, transform: 'translateY(0)' },
-    ],
-    { duration: 420, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' },
-  );
-}
-
-function render(animate = true) {
-  const t = escapeContent(copy[lang]);
-  const requestedPage = location.hash.slice(1) || 'home';
-  const page = routes.includes(requestedPage) ? requestedPage : 'not-found';
-  document.documentElement.lang = lang;
-  document.querySelector('#nav').innerHTML = routes
-    .map((r, i) => `<a href="#${r}" ${page === r ? 'aria-current="page"' : ''}>${t.nav[i]}</a>`)
-    .join('');
-  document.querySelectorAll('[data-lang]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.lang === lang);
-    b.setAttribute('aria-pressed', b.dataset.lang === lang);
-  });
-  document.querySelector('#draft').textContent = copy[lang].draft;
-  const contact = `<section class="contact"><p class="eyebrow">CONTACT</p><p class="email">${t.email}</p><div class="contact-links"><a href="https://github.com/helen-h-lee" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div><p class="placeholder">${t.contactNote}</p></section>`;
-  if (page === 'home')
-    main.innerHTML = `<section class="hero"><p class="eyebrow">PERSONAL ARCHIVE</p><h1>PORTFOLIO</h1></section><div class="home-profile"><section><h2>${t.name}</h2><p>${t.student}</p><p class="muted">${t.school}</p><p class="muted small">${t.intro}</p></section>${contact}</div>`;
-  else if (page === 'profile')
-    main.innerHTML = `
-      <section class="page-heading">
-        <p class="eyebrow">PERSONAL ARCHIVE / 03</p>
-        <h1>PROFILE</h1><p>${t.profile}</p>
-      </section>
-      <section class="profile-grid">
-        <img class="profile-photo" src="assets/profile.jpg" alt="${lang === 'en' ? 'Portrait of Helen Lee' : '이하람 프로필 사진'}" width="658" height="846">
-        <div class="profile-card">
-          <h2>${t.name}</h2>
-          <p class="profile-intro muted">${t.intro}</p>
-          <dl>${t.labels.map((label, index) => `
-            <div><dt>${label}</dt><dd>${label === t.labels[2] ? `<a href="mailto:${t.email}">${t.email}</a>` : t.values[index]}</dd></div>
-          `).join('')}</dl>
+// ---------- 프로필: ID 카드 + 정보 ----------
+function profile(content, labels) {
+  const t = ui[lang];
+  const facts = content.labels.map((label, i) =>
+    `<div><dt>${escapeText(label)}</dt><dd>${escapeText(content.values[i] || '')}</dd></div>`).join('');
+  return `<div class="wf-profile">
+    <aside class="id-card wf-panel">
+      ${slot(t.photoSlot, 'wf-slot--photo')}
+      <p class="id-card__name" lang="en">HARAM LEE</p>
+      <p class="id-card__ko" lang="ko">이하람 · HELEN</p>
+      <p class="id-card__role">${escapeText(content.school)}</p>
+      <p class="id-card__code" aria-hidden="true">ID // HLEE-2026 · CHEONGJU-UNIV</p>
+      <div class="id-card__bars" aria-hidden="true"></div>
+    </aside>
+    <div class="profile-main">
+      <section class="wf-panel"><h2>${t.intro}</h2><p>${escapeText(content.intro)}</p></section>
+      <section class="wf-panel"><h2>${t.facts}</h2><dl class="wf-facts wf-facts--rows">${facts}</dl></section>
+      <section class="wf-panel"><h2>${t.skills}</h2><div class="wf-slot-row">${t.skillsSlot.map((s) => slot(s)).join('')}</div></section>
+      <section class="wf-panel site-contact"><h2>${t.contact}</h2>
+        <div class="contact-links" role="group" aria-label="${labels.contact}">
+          <a href="https://github.com/helen-h-lee" target="_blank" rel="noopener noreferrer">GitHub -&gt; helen-h-lee</a>
+          <a href="mailto:${escapeText(content.email)}">Mail -&gt; ${escapeText(content.email)}</a>
+          <a href="lab/">${t.labLink}</a>
         </div>
       </section>
-    `;
-  else if (page === 'not-found') {
-    main.innerHTML = `
-      <section class="page-heading">
-        <p class="eyebrow">PAGE NOT FOUND</p>
-        <h1>404</h1>
-        <p>${t.notFound}</p>
-      </section>
-      <section class="not-found">
-        <p>${t.notFoundDescription}</p>
-        <a class="back-home" href="#home">${t.backHome} →</a>
-      </section>
-    `;
-  } else if (page === 'credentials') {
-    const today = koreanDateKey();
-    const active = portfolioCertificates.filter(
-      (record) => !record.expires || record.expires >= today,
-    );
-    const expired = portfolioCertificates.filter(
-      (record) => record.expires && record.expires < today,
-    );
-    main.innerHTML = `
-      <section class="page-heading">
-        <p class="eyebrow">PERSONAL ARCHIVE / 02</p>
-        <h1>CREDENTIALS</h1>
-        <p>${t.credentials}</p>
-      </section>
-      <div class="credential-groups">
-        ${certificateSection(active)}
-${certificateSection(portfolioLanguages, portfolioLanguages[0].expires < today, true)}
-        ${expired.length ? certificateSection(expired, true) : ''}
-        ${awardSection()}
-        ${t.certs
-          .slice(2)
-          .map((item, offset) => {
-            const index = offset + 2;
-            return `
-          <section class="credential-group" aria-labelledby="credential-${index}">
-            <h2 id="credential-${index}" class="category-heading">${t.categories[index]}</h2>
-            <article class="record">
-              <span class="date">${t.credentialDates[index]}</span>
-              <div><h3>${item[0]}</h3><p>${item[1]}</p></div>
-              <span class="index">0${index + 1}</span>
-            </article>
-          </section>
-        `;
-          })
-          .join('')}
-      </div>
-    `;
-  } else {
-    const items = page === 'activities' ? t.items : t.certs;
-    main.innerHTML = `
-      <section class="page-heading">
-        <p class="eyebrow">PERSONAL ARCHIVE / 01</p>
-        <h1>ACTIVITIES</h1>
-        <p>${t.activities}</p>
-      </section>
-      <section class="records activity-list">
-        ${items.map((item, index) => `
-          <article class="activity-group">
-            <div class="activity-heading">
-              <h2>${item.title}</h2>
-              <span class="index">${String(index + 1).padStart(2, '0')}</span>
-            </div>
-            <div class="record">
-              <span class="date">${item.date}</span>
-              <div>
-              <p class="activity-role">${item.role}</p>
-              <p>${item.description}</p>
-              </div>
-            </div>
-          </article>
-        `).join('')}
-      </section>
-    `;
-  }
-  const original = copy[lang];
-  document.title = `${page === 'not-found' ? `404 · ${original.notFound}` : original.nav[routes.indexOf(page)]} — ${original.name}`;
-  setupExpandableRecords();
-  if (animate) animatePageEntrance();
+    </div>
+  </div>`;
 }
-document.querySelectorAll('[data-lang]').forEach((b) =>
-  b.addEventListener('click', () => {
-    lang = b.dataset.lang;
-    try {
-      localStorage.setItem(languageStorageKey, lang);
-    } catch {
-      // Language switching still works for the current visit.
-    }
-    render();
-  }),
-);
-window.addEventListener('hashchange', () => {
+
+function translate(labels) {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-copy]').forEach((element) => {
+    element.textContent = labels[element.dataset.copy];
+  });
+  nav.setAttribute('aria-label', labels.navLabel);
+  hero.querySelector('.contact-links').setAttribute('aria-label', labels.contact);
+  hero.querySelector('a[href^="mailto:"]').href = `mailto:${portfolioContent[lang].email}`;
+  languageButtons.forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
+  });
+
+}
+
+function currentRoute() {
+  const hash = location.hash.slice(1);
+  const view = new URLSearchParams(location.search).get('view');
+  return (hash === 'main' ? '' : hash) || view || 'home';
+}
+
+let activeRoute = 'home';
+function render() {
+  const labels = pageCopy[lang];
+  const content = portfolioContent[lang];
+  const route = currentRoute();
+  const isHome = route === 'home';
+  const index = routes.indexOf(route);
+  const title = isHome ? labels.hero : labels.headings[index] || content.notFound;
+  activeRoute = route;
+  document.body.dataset.view = route;
+
+  for (const [i, link] of [...nav.querySelectorAll('a')].entries()) {
+    link.textContent = labels.headings[i + 1];
+    if (i + 1 === index) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  brand.setAttribute('aria-label', `H.LEE · ${labels.home}`);
+  if (isHome) brand.setAttribute('aria-current', 'page');
+  else brand.removeAttribute('aria-current');
+
+  document.title = isHome ? title : `${title} · ${content.name}`;
+  hero.hidden = !isHome;
+  routeContent.hidden = isHome;
+  if (isHome) return;
+
+  const views = {
+    activities: () => activities(content),
+    credentials,
+    profile: () => profile(content, labels),
+  };
+  const body = Object.hasOwn(views, route) ? views[route]() : `
+    <p>${escapeText(content.notFoundDescription)}</p>
+    <a class="btn btn--primary" href="index.html">${escapeText(content.backHome)} →</a>`;
+  const subtitle = [null, content.activities, content.credentials, content.profile][index] || '';
+  routeContent.innerHTML = `<div class="route-page route-page--${escapeText(route)}">
+    <header class="page-heading">
+      <p class="page-kicker" aria-hidden="true">${ui[lang].kicker[index] || 'SYS // 404'}</p>
+      <h1>${escapeText(title)}</h1>
+      ${subtitle ? `<p class="page-sub">${escapeText(subtitle)}</p>` : ''}
+    </header>
+    ${body}
+  </div>`;
+}
+
+function navigate() {
+  if (activeRoute === currentRoute()) return;
   render();
   window.scrollTo(0, 0);
-});
-render();
-
-// 열린 탭도 한국 날짜가 바뀌면 만료 상태를 갱신합니다.
-let lastCertificateDate = koreanDateKey();
-setInterval(() => {
-  const today = koreanDateKey();
-  if (today !== lastCertificateDate) {
-    lastCertificateDate = today;
-    render(false);
+  const heading = (activeRoute === 'home' ? hero : routeContent).querySelector('h1');
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
-}, 60000);
+}
+
+languageButtons.forEach((button) => button.addEventListener('click', () => {
+  if (lang === button.dataset.lang) return;
+  lang = button.dataset.lang;
+  try {
+    localStorage.setItem(languageStorageKey, lang);
+  } catch {
+    // Language switching remains available for this visit.
+  }
+  translate(pageCopy[lang]);
+  render();
+  document.dispatchEvent(new Event('portfolio-languagechange'));
+}));
+
+document.addEventListener('click', (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+      event.ctrlKey || event.shiftKey || event.altKey || !event.target.closest) return;
+  const link = event.target.closest('a[href]');
+  if (!link || link.target || link.hasAttribute('download')) return;
+  const href = link.getAttribute('href');
+  if (href !== 'index.html' && !/^\?view=(activities|credentials|profile)$/.test(href)) return;
+  const url = new URL(href, location.href);
+  if (url.href === location.href) {
+    event.preventDefault();
+    return;
+  }
+  try {
+    history.pushState(null, '', url);
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  navigate();
+});
+routeContent.addEventListener('click', (event) => {
+  const row = event.target.closest('[data-activity]');
+  if (!row) return;
+  selectedActivity = Number(row.dataset.activity);
+  routeContent.querySelectorAll('[data-activity]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button === row));
+  });
+  const detail = routeContent.querySelector('#act-detail');
+  if (detail) detail.innerHTML = activityDetail(portfolioContent[lang], selectedActivity);
+});
+window.addEventListener('popstate', navigate);
+window.addEventListener('hashchange', navigate);
+
+let lastCertificateDate = koreanDateKey();
+function refreshDate() {
+  const today = koreanDateKey();
+  if (today === lastCertificateDate) return;
+  lastCertificateDate = today;
+  if (activeRoute === 'credentials') render();
+}
+
+if (lang !== 'ko') translate(pageCopy[lang]);
+render();
+setInterval(refreshDate, 60000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) render(false);
+  if (!document.hidden) refreshDate();
 });

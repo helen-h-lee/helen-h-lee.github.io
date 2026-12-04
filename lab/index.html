@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LAB · 이하람</title>
+    <meta name="description" content="이하람의 워게임 라이트업과 공부 노트.">
+    <meta name="theme-color" content="#000000">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23000'/%3E%3Ccircle cx='20' cy='20' r='17' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M14 12v16M26 12v16M14 20h12' stroke='%2338f3ff' stroke-width='2.4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="../style.css?v=lab-1">
+    <link rel="stylesheet" href="lab.css?v=cyber-1">
+  </head>
+  <body data-view="lab">
+    <canvas id="bg" data-word="LAB" aria-hidden="true"></canvas>
+
+    <header class="topbar">
+      <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+      <a class="brand" href="./" aria-current="page">
+        <svg class="brand__mark" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18.5" fill="none" stroke="#fff" stroke-width="1.6"/>
+          <path d="M14 12.5v15M26 12.5v15M14 20h12" fill="none" stroke="#fff" stroke-width="1.6"/>
+          <circle cx="20" cy="20" r="2.2" fill="#38f3ff"/>
+        </svg>
+        <span class="brand__text">
+          <span class="brand__name" lang="en">H.Lee Lab</span>
+          <span class="brand__sub" lang="en">Write-ups · notes</span>
+        </span>
+      </a>
+      <div class="topbar__right">
+        <nav id="nav" aria-label="LAB">
+          <a class="lab-back" href="../index.html">← 포트폴리오</a>
+        </nav>
+        <div class="languages" role="group" aria-label="Language">
+          <button type="button" data-lang="ko" lang="ko" aria-label="한국어" aria-pressed="true">KO</button>
+          <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div id="lab-root"></div>
+    </main>
+
+    <script src="posts.js?v=1"></script>
+    <script src="lab.js?v=split-1"></script>
+    <script src="lab-page.js?v=1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js" defer></script>
+    <script src="../particles.js?v=3" defer></script>
+  </body>
+</html>
