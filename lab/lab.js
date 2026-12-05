@@ -17,6 +17,7 @@ const portfolioLab = (() => {
       importFail: 'Markdown 또는 텍스트 파일(최대 1 MB)을 선택해 주세요.',
       discard: '작성 중인 변경 내용을 닫을까요?', newTitle: '새 글', editTitle: '글 수정',
       required: '제목과 본문을 입력해 주세요. 라이트업은 플랫폼도 필요합니다.', recent: '최근 수정순', alphabetical: '제목순', sort: '정렬', count: '개 기록',
+      copyLink: '링크 복사', copied: '링크를 복사했습니다', copyFail: '복사하지 못했습니다. 주소창의 링크를 복사해 주세요.', allPosts: '← 모든 글', notFound: '링크의 글을 찾을 수 없습니다. 삭제되었거나 비공개로 바뀌었을 수 있습니다.',
     },
     en: {
       heading: 'Write-ups · Study notes', kind: 'Type', kinds: 'All posts', writeup: 'Write-up', note: 'Study note', intro: 'Document your wargame solutions and find them by platform or category.',
@@ -30,6 +31,7 @@ const portfolioLab = (() => {
       importFail: 'Choose a Markdown or text file up to 1 MB.',
       discard: 'Close without saving your changes?', newTitle: 'New post', editTitle: 'Edit post',
       required: 'Enter a title and body. Write-ups also need a platform.', recent: 'Latest edits', alphabetical: 'Title', sort: 'Sort', count: 'records',
+      copyLink: 'Copy link', copied: 'Link copied', copyFail: 'Could not copy. Copy the link from the address bar.', allPosts: '← All posts', notFound: 'The linked post could not be found. It may have been removed or made private.',
     },
   };
 
@@ -38,6 +40,34 @@ const portfolioLab = (() => {
   const fieldNames = Object.keys(blank);
   const draftKey = 'haram-lab-drafts-v1';
   const isLink = (value) => /^https?:\/\/\S+$/i.test(value);
+
+  // 글마다 공유 링크: lab/?post=<id> 를 열면 그 글 하나만 보입니다.
+  const sharedId = () => new URLSearchParams(location.search).get('post') || '';
+  function postUrl(id) {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('post', id);
+    return url.href;
+  }
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch { copied = false; }
+      area.remove();
+      return copied;
+    }
+  }
 
   // 임시저장: 글마다(새 글은 'new') 마지막 작성 내용을 브라우저에 따로 보관합니다.
   function readDrafts() {
@@ -286,11 +316,43 @@ const portfolioLab = (() => {
       }
       const controls = element('div', '', 'lab-actions');
       if (canWrite) controls.append(button(t.edit, () => openEditor(record), true), button(t.export, () => download(record)));
+      else {
+        // 공개 사이트에서만: 내 컴퓨터 파일 주소는 다른 사람이 열 수 없습니다.
+        const share = button(t.copyLink, async () => {
+          const copied = await copyText(postUrl(record.id));
+          share.textContent = copied ? `${t.copied} ✓` : t.copyLink;
+          shareStatus.textContent = copied ? '' : t.copyFail;
+          clearTimeout(share.reset);
+          share.reset = setTimeout(() => { share.textContent = t.copyLink; }, 2000);
+        });
+        share.classList.add('lab-share');
+        controls.append(share);
+      }
+      const shareStatus = element('p', '', 'lab-status');
+      shareStatus.setAttribute('role', 'status');
+      controls.append(shareStatus);
       const body = solutionNotes(record.body);
       reader.replaceChildren(meta, title, tags, ...extras, controls, body);
       reader.hidden = false;
       if (moveFocus) title.focus();
     }
+
+    // 공유 링크로 열었을 때: 목록·검색 없이 그 글 하나만 보여 줍니다.
+    const wanted = sharedId();
+    const shared = wanted ? (records ?? []).find((record) => record.id === wanted) : null;
+    if (shared) {
+      const back = element('a', t.allPosts, 'lab-all');
+      back.href = './';
+      lab.classList.add('lab--single');
+      lab.append(heading, back, status, reader);
+      if (canWrite) lab.append(dialog);
+      host.replaceChildren(lab);
+      showRecord(shared);
+      document.title = `${shared.title} · LAB`;
+      if (state.draft) openEditor(state.draft, state.dirty);
+      return;
+    }
+    if (wanted && records) status.textContent = t.notFound;
 
     function updateLibrary() {
       const query = state.query.trim().toLocaleLowerCase();

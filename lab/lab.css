@@ -218,3 +218,16 @@
 }
 .lab-draft-note[hidden] { display: none; }
 .lab-draft-note .btn { min-height: 28px; }
+
+/* 공유 링크로 연 글 하나 보기 */
+.lab-all {
+  display: inline-block;
+  margin-top: 18px;
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+  transition: opacity .3s;
+}
+.lab-all:hover { opacity: .7; }
+.lab--single .lab-reader { position: static; margin-top: 14px; max-width: 920px; }
+.lab-actions > .lab-status { flex-basis: 100%; margin-top: 4px; }
