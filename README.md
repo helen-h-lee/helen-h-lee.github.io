@@ -26,7 +26,8 @@ content.js        화면 고정 문구 (메뉴, 404 안내)
 app.js            포트폴리오 화면 표시, 메뉴 이동, 언어 선택
 home.js           첫 화면 소개 칼럼과 기록 수
 particles.js      배경 글자 파티클·커서 반응 (three.js CDN 사용)
-style.css         공통 색상·글꼴·배치
+theme.js          다크/라이트 모드 전환 (선택 저장, 첫 방문은 시스템 설정)
+style.css         공통 색상(다크/라이트 변수)·글꼴·배치
 assets/           증빙 PDF(certificates), 활동 사진(images), 프로필 사진
 lab/
   index.html      LAB 화면 뼈대

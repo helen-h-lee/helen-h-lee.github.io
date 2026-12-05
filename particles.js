@@ -1,6 +1,6 @@
 // 배경 파티클: 점들이 "HELEN" 글자를 이루고, 커서에 닿으면 흩어졌다가 천천히 제자리로 돌아옵니다.
 // 위치 계산은 GPU(three.js 렌더 타깃)에서 합니다. three.js(0.150.1, 전역 THREE)가 먼저 로드되어야 하며,
-// WebGL2를 못 쓰면 검은 배경만 남습니다.
+// WebGL2를 못 쓰면 테마 배경색만 남습니다. 점 색은 style.css의 --particle-a/-b/-alpha와 --bg를 따릅니다.
 (() => {
   if (!window.THREE) return;
 
@@ -20,7 +20,6 @@
   if (!renderer.capabilities.isWebGL2) return;
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(DPR);
-  renderer.setClearColor(0x000000, 1);
   renderer.setSize(innerWidth, innerHeight, false);
   const POS_TYPE = renderer.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : THREE.HalfFloatType;
 
@@ -195,13 +194,17 @@
       uView: { value: new THREE.Vector2(innerWidth, innerHeight) },
       uDPR: { value: DPR }, uTime: { value: 0 },
       uGlitch: { value: new THREE.Vector4(0, 0, 0, 0) }, // strength, bandY, bandH, shift
+      uColA: { value: new THREE.Color() }, uColB: { value: new THREE.Color() },
+      uGlowCol: { value: new THREE.Color() }, uAlpha: { value: 1 },
     },
     vertexShader: /* glsl */`
       uniform sampler2D uState, uTarget, uRand;
       uniform vec2 uView;
       uniform float uDPR, uTime;
       uniform vec4 uGlitch;
-      varying vec3 vColor;
+      uniform vec3 uColA, uColB, uGlowCol;
+      uniform float uAlpha;
+      varying vec4 vColor;
       void main() {
         vec4 s = texture2D(uState, position.xy);
         vec4 r = texture2D(uRand, position.xy);
@@ -213,23 +216,40 @@
         float inBand = step(abs(pos.y - uGlitch.y), uGlitch.z);
         pos.x += inBand * uGlitch.w * uGlitch.x;
 
-        vec3 cyan = vec3(0.22, 0.95, 1.0);
-        vec3 hot = vec3(1.0, 0.23, 0.83);
-        vec3 col = mix(cyan, hot, step(0.965, r.x));
-        col = mix(col, hot, inBand * uGlitch.x * 0.8);
+        vec3 col = mix(uColA, uColB, step(0.965, r.x));
+        col = mix(col, uColB, inBand * uGlitch.x * 0.5);
         float glow = clamp(speed / 10.0, 0.0, 1.0);
-        col = mix(col, vec3(1.0), glow * 0.5);
-        float flicker = 0.75 + 0.25 * sin(uTime * (3.0 + r.y * 6.0) + r.w * 30.0);
-        float bright = mix(0.42, 0.75, r.z) * flicker + glow * 0.35;
-        vColor = col * bright * mix(1.0, 0.35, dust);
+        col = mix(col, uGlowCol, glow * 0.35);
+        // 깜빡임은 작게: 눈이 덜 피로하도록 밝기 변화 폭을 줄임
+        float flicker = 0.9 + 0.1 * sin(uTime * (2.0 + r.y * 3.0) + r.w * 30.0);
+        float bright = mix(0.38, 0.66, r.z) * flicker + glow * 0.25;
+        vColor = vec4(col, clamp(bright * mix(1.0, 0.35, dust) * uAlpha, 0.0, 1.0));
 
         gl_PointSize = (mix(1.4, 2.4, r.y) + glow * 0.6) * uDPR;
         gl_Position = vec4(pos.x / uView.x * 2.0 - 1.0, 1.0 - pos.y / uView.y * 2.0, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      varying vec3 vColor;
-      void main() { gl_FragColor = vec4(vColor, 1.0); }`,
+      varying vec4 vColor;
+      void main() { gl_FragColor = vColor; }`,
   });
+  // 테마 색 적용: 다크는 더해지는 빛(Additive), 라이트는 밝은 종이 위의 잉크처럼 일반 합성
+  function applyTheme() {
+    const css = getComputedStyle(document.documentElement);
+    const read = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const light = document.documentElement.dataset.theme === 'light';
+    const bg = read('--bg', '#121417');
+    renderer.setClearColor(new THREE.Color(bg), 1);
+    const u = pointsMat.uniforms;
+    u.uColA.value.set(read('--particle-a', '#7cc0c4'));
+    u.uColB.value.set(read('--particle-b', '#d395b2'));
+    u.uGlowCol.value.set(light ? bg : '#e4e6e9');
+    u.uAlpha.value = parseFloat(read('--particle-alpha', '1')) || 1;
+    pointsMat.blending = light ? THREE.NormalBlending : THREE.AdditiveBlending;
+    pointsMat.needsUpdate = true;
+  }
+  applyTheme();
+  document.addEventListener('portfolio-themechange', applyTheme);
+
   const scene = new THREE.Scene();
   const points = new THREE.Points(geometry, pointsMat);
   points.frustumCulled = false;
@@ -290,8 +310,8 @@
 
     if (time > nextGlitch) {
       glitchEnd = time + 0.08 + Math.random() * 0.14;
-      nextGlitch = time + 1.8 + Math.random() * 3.5;
-      glitch.set(1, innerHeight * (0.2 + Math.random() * 0.6), 6 + Math.random() * 26, (Math.random() - 0.5) * 70);
+      nextGlitch = time + 4 + Math.random() * 5;
+      glitch.set(1, innerHeight * (0.2 + Math.random() * 0.6), 6 + Math.random() * 20, (Math.random() - 0.5) * 40);
     }
     if (time > glitchEnd) glitch.x = 0;
 
