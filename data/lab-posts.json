@@ -31,5 +31,16 @@
     "category": "Web",
     "body": "구매한 각 물건의 가격과 개수\n구매한 물건들의 총 금액\n\n구매한 물건의 가격과 개수로 계산한 총 금액이 영수증에 적힌 총 금액과 일치하는지 검사해보자.\n\n---\n\n첫째 줄에는 영수증에 적힌 총 금액 X\n\n둘째 줄에는 구매한 물건의 종류의 수 N\n\nN개의 줄에는 각 물건의 가격 \na와 개수 b가 공백을 사이에 두고 주어진다.\n\n총 금액 X와 물건들의 가격 총합이 같으면 Yes, 다르면 No를 출력한다.\n\n---\n\n그냥 간단히 N번만큼 입력을 받아 계산해 변수 y에 더해서 조건문으로 결과를 출력하면 될 것 같다.\n\n정답 코드 \n```\nX = int(input())\nN = int(input())\nY = 0\nfor i in range(N):\n    a, b = map(int, input().split())\n    Y += a * b\nif X == Y:\n    print(\"Yes\")\nelse:\n    print(\"No\")\n```",
     "updated": "2026-12-11"
+  },
+  {
+    "id": "0d18d78f-40a8-47ec-98bf-b400c3a77639",
+    "draft": false,
+    "kind": "writeup",
+    "title": "27160: 할리갈리",
+    "platform": "BOJ",
+    "link": "https://acmicpc.net/problem/27160",
+    "category": "Web",
+    "body": "첫째줄에 카드의 개수 N\n둘쨰줄부처 N개의 줄에 카드의 정보 (과일S 개수X)\n\n종을 쳐야 하면 YES, 아니면 NO 출력\n\n---\n\n할리갈리는 과일의 개수가 5가 되면 종을 쳐야 하고, 5 미만, 초과 모두 종을 치면 안 되는 게임이다.\n\n리스트는 짝을 짓기 어렵기 때문에 이름:값으로 저장하는 dict를 사용하는 게 좋을 것 같다.\n\n다만 같은 이름의 카드가 나왔을 때 그 개수를 기존 저장된 개수에 더해줘야하니 dict에 저장하는 반복문에 조건문을 걸어주도록 한다.\n\n값 입력을 받으면 dict를 검사해 같은 이름이 있는지 보고, 없으면 그대로 새로 저장, 있으면 기존 값에 개수를 더하는 조건을 N개만큼 반복하도록 for문으로 작성해준다.\n\n그리고 저장이 끝나면 if문으로 YES와 NO를 출력해야한다.\n\n정확히 5라는 기준이 있기 때문에 card라는 dict에 5가 있는지를 조건으로 걸면 될 것 같은데... dict는 기본적으로 이름을 호출하게 된다.\n그렇기에 .values를 사용해서 card의 값을 꺼내 확인하도록 한다.\n\n정답 코드\n```\nN = int(input())\ncard = {}\n\nfor _ in range(N):\n    fruit, cnt = input().split()\n    cnt = int(cnt)\n    if fruit in card:\n        card[fruit] += cnt\n    else:\n        card[fruit] = cnt\n\nif 5 in card.values():\n    print(\"YES\")\nelse:\n    print(\"NO\")\n```",
+    "updated": "2026-12-11"
   }
 ]
