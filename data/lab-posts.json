@@ -60,7 +60,7 @@
     "title": "Command Injection",
     "platform": "Dreamhack",
     "category": "System",
-    "body": "# system함수\nC/C++로 프로그래밍 할 때, 함수에 전달된 인자를 셸의 명령어로 전달해 명령어를 실행시킴.\nex) ``` system(\"cat /etc/passwd\") ``` => cat사용한 것과 같음.\n\nsystem함수는 이미 설치된 소프트웨어들을 쉽게 이용 가능.\nBut 함수의 인자를 셸의 명령어로 전달한다는 점에서 치명적 취약점이 될 수도 있음.\n\n### system 함수가 명령어를 실행하는 과정\n라이브러리 내부에서 do_system 함수 호출.\n해당 함수는 \"sh -c\"와 system 함수의 인자를 결합하여 excve 시스템 콜을 호출.",
+    "body": "# system함수\nC/C++로 프로그래밍 할 때, 함수에 전달된 인자를 셸의 명령어로 전달해 명령어를 실행시킴.\nex) `system(\"cat /etc/passwd\")` => cat사용한 것과 같음.\n\nsystem함수는 이미 설치된 소프트웨어들을 쉽게 이용 가능.\nBut 함수의 인자를 셸의 명령어로 전달한다는 점에서 치명적 취약점이 될 수도 있음.\n\n### system 함수가 명령어를 실행하는 과정\n라이브러리 내부에서 do_system 함수 호출.\n해당 함수는 \"sh -c\"와 system 함수의 인자를 결합하여 excve 시스템 콜을 호출.",
     "updated": "2026-12-15"
   }
 ]
