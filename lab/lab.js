@@ -149,38 +149,123 @@ const portfolioLab = (() => {
     return control;
   }
 
+  // 간단한 Markdown 렌더러: 제목(#~######), 구분선(---), 굵게/기울임/취소선, `코드`, 코드 블록,
+  // 목록(-, *, 1.), 인용(>), 링크. HTML은 해석하지 않고 글자 그대로 보여 줍니다.
+  const safeHref = (value) => /^(https?:|mailto:|#|\.{0,2}\/)/i.test(value) || !/^[a-z][\w+.-]*:/i.test(value);
+  function inline(text, parent) {
+    const rules = [
+      [/\\([\\`*_~[\]()#>+.!-])/, (m) => m[1]],
+      [/`([^`]+)`/, (m) => element('code', m[1])],
+      [/\*\*(?=\S)([\s\S]*?\S)\*\*|__(?=\S)([\s\S]*?\S)__(?!\w)/, (m) => inline(m[1] ?? m[2], element('strong'))],
+      [/~~(?=\S)([\s\S]*?\S)~~/, (m) => inline(m[1], element('del'))],
+      [/\*(?=[^\s*])([\s\S]*?[^\s*])\*|(?<![\w])_(?=\S)([\s\S]*?\S)_(?!\w)/, (m) => inline(m[1] ?? m[2], element('em'))],
+      [/\[([^\]]+)\]\(\s*<?([^\s)>]+)>?\s*\)/, (m) => {
+        if (!safeHref(m[2])) return m[0];
+        const link = inline(m[1], element('a'));
+        link.href = m[2];
+        if (/^https?:/i.test(m[2])) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+        return link;
+      }],
+      [/<(https?:\/\/[^\s>]+)>|(?<![("'\w])(https?:\/\/[^\s<]*[^\s<.,:;!?)'"])/, (m) => {
+        const url = m[1] ?? m[2];
+        const link = element('a', url);
+        link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        return link;
+      }],
+    ];
+    while (text) {
+      let best = null;
+      for (const [pattern, make] of rules) {
+        const m = pattern.exec(text);
+        if (m && (!best || m.index < best.m.index)) best = { m, make };
+      }
+      if (!best) { parent.append(text); break; }
+      if (best.m.index) parent.append(text.slice(0, best.m.index));
+      parent.append(best.make(best.m));
+      text = text.slice(best.m.index + best.m[0].length);
+    }
+    return parent;
+  }
+
   function solutionNotes(markdown) {
     const notes = element('div', '', 'lab-body');
-    let code = null;
-    let paragraph = [];
-    const flush = () => {
-      if (paragraph.length) notes.append(element('p', paragraph.join('\n')));
-      paragraph = [];
-    };
-    for (const line of markdown.split(/\r?\n/)) {
-      if (/^\s*```/.test(line)) {
-        flush();
-        if (code) {
-          code = null;
-        } else {
+    const lines = markdown.replace(/\t/g, '    ').split(/\r?\n/);
+    const isHr = (line) => /^ {0,3}([-*_])( *\1){2,} *$/.test(line);
+    const listItem = (line) => line.match(/^( *)([-*+]|\d{1,9}[.)]) +(.*)$/);
+    const isBlockStart = (line) => /^ {0,3}(```|~~~|#{1,6}(\s|$)|>)/.test(line) || isHr(line) || listItem(line);
+
+    function blocks(source, target) {
+      let i = 0;
+      while (i < source.length) {
+        const line = source[i];
+        const fence = line.match(/^ *(```+|~~~+)\s*([\w+#.-]*)/);
+        if (fence) {
+          const body = [];
+          i += 1;
+          while (i < source.length && !source[i].trimStart().startsWith(fence[1])) body.push(source[i++]);
+          i += 1;
           const block = element('pre');
-          code = element('code');
+          const code = element('code', body.join('\n'));
+          if (fence[2]) code.dataset.lang = fence[2];
           block.append(code);
-          notes.append(block);
+          target.append(block);
+        } else if (/^ {0,3}#{1,6}(\s|$)/.test(line)) {
+          const level = line.trim().match(/^#+/)[0].length;
+          // 글 제목이 h2이므로 본문의 # 는 h3 부터 시작합니다.
+          const heading = element(`h${Math.min(level + 2, 6)}`, '', `lab-h${level}`);
+          inline(line.trim().replace(/^#+\s*/, '').replace(/\s+#+\s*$/, ''), heading);
+          target.append(heading);
+          i += 1;
+        } else if (isHr(line)) {
+          target.append(element('hr'));
+          i += 1;
+        } else if (/^ {0,3}>/.test(line)) {
+          const quoted = [];
+          while (i < source.length && /^ {0,3}>/.test(source[i])) quoted.push(source[i++].replace(/^ {0,3}> ?/, ''));
+          target.append(blocks(quoted, element('blockquote')));
+        } else if (listItem(line)) {
+          const first = listItem(line);
+          const ordered = /\d/.test(first[2]);
+          const list = element(ordered ? 'ol' : 'ul');
+          if (ordered && parseInt(first[2], 10) !== 1) list.start = parseInt(first[2], 10);
+          const indent = first[1].length;
+          while (i < source.length) {
+            const item = listItem(source[i]);
+            if (!item || item[1].length !== indent || /\d/.test(item[2]) !== ordered) break;
+            const content = [item[3]];
+            const width = item[1].length + item[2].length + 1;
+            i += 1;
+            while (i < source.length) {
+              const next = source[i];
+              const nested = listItem(next);
+              if (!next.trim()) {
+                if (i + 1 < source.length && /^ {2,}\S/.test(source[i + 1]) && source[i + 1].search(/\S/) > indent) { content.push(''); i += 1; continue; }
+                break;
+              }
+              if (nested && nested[1].length <= indent) break;
+              if (!nested && next.search(/\S/) <= indent && isBlockStart(next)) break;
+              content.push(next.search(/\S/) >= width ? next.slice(width) : next.trimStart());
+              i += 1;
+            }
+            const li = element('li');
+            const simple = content.length === 1 || content.slice(1).every((part) => part && !isBlockStart(part));
+            if (simple) inline(content.join('\n'), li);
+            else blocks(content, li);
+            list.append(li);
+            while (i < source.length && !source[i].trim() && listItem(source[i + 1] || '')?.[1].length === indent) i += 1;
+          }
+          target.append(list);
+        } else if (!line.trim()) {
+          i += 1;
+        } else {
+          const paragraph = [];
+          while (i < source.length && source[i].trim() && !(paragraph.length && isBlockStart(source[i]))) paragraph.push(source[i++].trim());
+          target.append(inline(paragraph.join('\n'), element('p')));
         }
-      } else if (code) {
-        code.append(line + '\n');
-      } else if (/^#{1,6}\s/.test(line)) {
-        flush();
-        notes.append(element('h3', line.replace(/^#{1,6}\s+/, '')));
-      } else if (!line.trim()) {
-        flush();
-      } else {
-        paragraph.push(line);
       }
+      return target;
     }
-    flush();
-    return notes;
+    return blocks(lines, notes);
   }
 
   function download(record) {
