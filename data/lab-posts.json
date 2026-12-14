@@ -62,5 +62,16 @@
     "category": "System",
     "body": "# `system`함수\nC/C++로 프로그래밍 할 때, 함수에 전달된 인자를 셸의 명령어로 전달해 명령어를 실행시킴.\nex) `system(\"cat /etc/passwd\")` => cat사용한 것과 같음.\n\nsystem함수는 이미 설치된 소프트웨어들을 쉽게 이용 가능.\nBut 함수의 인자를 셸의 명령어로 전달한다는 점에서 치명적 취약점이 될 수도 있음.\n\n### `system` 함수가 명령어를 실행하는 과정\n라이브러리 내부에서 `do_system` 함수 호출.\n해당 함수는 \"sh -c\"와 `system` 함수의 인자를 결합하여 `excve` 시스템 콜을 호출.",
     "updated": "2026-12-15"
+  },
+  {
+    "id": "41770f84-5472-49e9-b0d5-fa90a52a52be",
+    "draft": false,
+    "kind": "writeup",
+    "title": "1978: 소수 찾기",
+    "platform": "BOJ",
+    "link": "https://acmicpc.net/problem/1978",
+    "category": "Misc",
+    "body": "주어진 수 N개 중에서 소수가 몇 개인지 찾아서 출력하는 프로그램을 작성.\n\n첫 줄에 수의 개수 N이 주어진다. \nN은 100이하이다. \n다음으로 N개의 수가 주어지는데 수는 1,000 이하의 자연수이다.\n\n---\n\n소수는 1과 자신만을 약수로 갖는 수고, 1은 제외된다.\n\n소수인 것의 개수를 구하는 문제니 우선, 수를 입력받고 카운트를 만들어 입력받은 수들을 하나씩 검증 후, 카운트 수를 올려 출력하면 될 것 같다.\n\n검증은 입력받은 수 x를 2부터 x(자신)-1까지로 나누어보고 나누어 떨어지지 않으면 소수로 취급해 카운트 하면 된다.\n\n그리고 검증을 하기 전에, 1은 소수가 아닌 것으로 처리하는 조건을 걸어 준다.\nrange(2, x)는 2부터 x-1까지이며 x는 포함하지 않는다. 따라서 x가 2면 범위가 비어 for문 안쪽이 실행되지 않는다. 처음에 prime을 True로 두고 나누어떨어질 때만 False로 바꾸면, 2는 자연스럽게 소수로 판단된다.\n\nnum으로 입력받은 수들 중 하나를 끌어와 검증하고, 검증이 끝나면 break로 검증을 멈춘 뒤 만약 prime이 True라면 카운트 값을 1 더한 후 같은 과정을 num에 입력받은 수만큼 반복한다.\n\n반복이 끝나면 최종적으로 카운트 값을 출력하면 된다.\n\n---\n\n정답 코드\n\n```\nn = int(input())\nnum = input().split()\ncount = 0\n\nfor p in num:\n    x = int(p)\n    prime = True\n\n    if x == 1:\n        prime = False\n\n    for i in range(2, x):\n        if x % i == 0:\n            prime = False\n            break\n\n    if prime:\n        count += 1\n\nprint(count)\n```",
+    "updated": "2026-12-15"
   }
 ]
