@@ -225,6 +225,24 @@ body::after {
   transition: opacity .3s;
 }
 .about a:hover { opacity: .7; }
+/* 홈 바로가기: 각 탭으로 이동하는 버튼 */
+.home-tabs { display: grid; gap: 8px; }
+.about .home-tab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--strong);
+  text-decoration: none;
+  transition: border-color .3s, color .3s;
+}
+.about .home-tab:hover { opacity: 1; border-color: var(--accent); color: var(--accent); }
+.about .home-tab--lab { margin-top: 10px; border-color: var(--accent); }
+.about .home-tab--lab:hover { background: var(--accent); color: var(--on-accent); }
 
 /* 하위 화면(활동·자격·프로필): 파티클을 어둡게 깔고 그 위에 와이어프레임 패널 */
 body:not([data-view="home"]) #bg { opacity: .28; transition: opacity .4s; }
@@ -406,7 +424,7 @@ body:not([data-view="home"]) #bg { opacity: .28; transition: opacity .4s; }
   .wf-slot--photo { aspect-ratio: auto; min-height: 120px; }
 }
 @media (max-height: 640px) and (max-width: 760px) {
-  #about-certs, #about-certs-h { display: none; }
+  .about p + p { display: none; }
 }
 
 /* 활동 상세: 첨부 자료가 있을 때만 표시 */
