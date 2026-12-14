@@ -143,14 +143,47 @@
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-transform: none;
   line-height: 1.75;
 }
 .lab-body > * + * { margin-top: 14px; }
-.lab-body h3 { color: var(--accent); font-size: 14px; }
-.lab-body h3::before { content: "## "; color: var(--muted); }
+.lab-body :is(h3, h4, h5, h6) { margin: 0; font-weight: 700; color: var(--strong); line-height: 1.35; text-transform: none; overflow-wrap: anywhere; }
+.lab-body > :is(h3, h4, h5, h6):not(:first-child) { margin-top: 26px; }
+.lab-body > :is(h3, h4, h5, h6) + * { margin-top: 10px; }
+.lab-body h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: clamp(18px, 2.2vw, 22px); }
+.lab-body h4 { font-size: clamp(16px, 1.9vw, 18px); }
+.lab-body h4::before { content: ""; display: inline-block; width: 3px; height: .9em; margin-right: 8px; vertical-align: -.08em; background: var(--accent); }
+.lab-body h5 { color: var(--accent); font-size: 15px; }
+.lab-body h6 { color: var(--muted); font-size: 13px; }
+.lab-body hr { height: 0; margin-block: 24px; border: 0; border-top: 1px dashed var(--slot-line); }
+.lab-body p, .lab-body li { white-space: pre-wrap; }
+.lab-body strong { color: var(--strong); font-weight: 700; }
+.lab-body em { font-style: italic; }
+.lab-body del { color: var(--muted); }
+.lab-body a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.lab-body a:hover { color: var(--hot); }
+.lab-body :not(pre) > code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--code);
+  font-family: var(--mono);
+  font-size: .92em;
+}
+.lab-body :is(ul, ol) { padding-left: 1.5em; }
+.lab-body ul { list-style: disc; }
+.lab-body ul ul { list-style: circle; }
+.lab-body ol { list-style: decimal; }
+.lab-body li + li, .lab-body li > * + * { margin-top: 4px; }
+.lab-body li::marker { color: var(--accent); }
+.lab-body blockquote {
+  margin-inline: 0;
+  padding: 4px 0 4px 14px;
+  border-left: 2px solid var(--accent);
+  color: var(--muted);
+}
+.lab-body blockquote > * + * { margin-top: 10px; }
 .lab-body pre {
   padding: 14px;
   border: 1px solid var(--line);
