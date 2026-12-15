@@ -262,5 +262,26 @@
   transition: opacity .3s;
 }
 .lab-all:hover { opacity: .7; }
-.lab--single .lab-reader { position: static; margin-top: 14px; max-width: 920px; }
+/* 화면 너비·높이를 꽉 채우고, 기기 크기에 따라 여백만 줄입니다. */
+.lab--single {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 100%;
+}
+.lab--single .lab-all { align-self: flex-start; }
+.lab--single .lab-reader {
+  flex: 1 0 auto;
+  position: static;
+  width: 100%;
+  max-width: none;
+  margin-top: 14px;
+  padding: clamp(16px, 2.4vw, 36px);
+}
+@media (max-width: 760px) {
+  #lab-root:has(.lab--single) { padding-bottom: 24px; }
+  .lab--single .lab-heading { padding-bottom: 12px; }
+  .lab--single .lab-all { margin-top: 12px; }
+  .lab--single .lab-body pre { margin-inline: -4px; padding: 10px; font-size: 12px; }
+}
 .lab-actions > .lab-status { flex-basis: 100%; margin-top: 4px; }
